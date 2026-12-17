@@ -1,0 +1,24 @@
+{
+  "name": "Horizon — Vision & Exécution",
+  "short_name": "Horizon",
+  "description": "Vision board, objectifs, tâches, agenda, journal, réseau et rapports automatiques.",
+  "lang": "fr",
+  "start_url": "./#/today",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#F6F6F3",
+  "theme_color": "#0F5E4E",
+  "categories": ["productivity", "lifestyle"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ],
+  "shortcuts": [
+    { "name": "Capturer", "url": "./?a=capture#/today" },
+    { "name": "Note vocale", "url": "./?a=voice#/journal" },
+    { "name": "Rapport du jour", "url": "./#/reports?k=day" }
+  ]
+}

@@ -1,0 +1,756 @@
+// Interface : routeur, vues, formulaires, actions, voix, PWA.
+import { $, $$, uid, ymd, parseYmd, addDays, addMonths, startOfWeek, isoWeek, monthKey, esc, fDay, fShort, fLong, fMonth, relDay, countdown, daysBetween, pct, cap, initials, nf } from './utils.js';
+import { icon } from './icons.js';
+import { blobGet, blobSet, blobDel, blobKeys } from './db.js';
+import * as C from './core.js';
+const { AREAS, JTYPES } = C;
+
+const ui = { taskTab: 'today', goalH: 'month', goalRef: new Date(), projTab: 'doing', agRef: new Date(), agSel: ymd(), jFilter: 'all', jType: 'note', vArea: 'all', rKind: 'day', rRef: new Date(), pq: '' };
+
+/* ================= Rendu & routage ================= */
+const NAV = [
+  ['today', "Aujourd'hui", 'home'], ['tasks', 'Tâches', 'check'], ['agenda', 'Agenda', 'calendar'],
+  ['vision', 'Vision board', 'image'], ['goals', 'Objectifs', 'target'], ['projects', 'Projets', 'folder'],
+  ['journal', 'Journal', 'book'], ['people', 'Personnes', 'users'], ['habits', 'Habitudes', 'repeat'],
+  ['reports', 'Rapports', 'chart'], ['settings', 'Réglages', 'settings'],
+];
+function route() { const [n, q] = location.hash.replace(/^#\/?/, '').split('?'); return { name: n || 'today', params: Object.fromEntries(new URLSearchParams(q || '')) }; }
+let lastRoute = '';
+function render() {
+  const { name, params } = route();
+  const view = VIEWS[name] || VIEWS.today;
+  const focusId = document.activeElement?.id;
+  $('#view').innerHTML = `<div class="page page-${name}">${view(params)}</div>`;
+  hydrate($('#view'));
+  $$('[data-nav]').forEach((a) => a.classList.toggle('active', a.dataset.nav === name || (a.dataset.nav === '__more' && !['today', 'tasks', 'vision'].includes(name))));
+  if (lastRoute !== name) { window.scrollTo(0, 0); lastRoute = name; }
+  if (focusId) $('#' + focusId)?.focus();
+  document.title = (NAV.find((n) => n[0] === name)?.[1] || 'Horizon') + ' · Horizon';
+}
+function shell() {
+  $('#sidebar').innerHTML = `
+    <div class="brand"><img src="icons/icon.svg" alt="" width="30" height="30"><div><b>Horizon</b><small>Vision · Exécution</small></div></div>
+    <button class="btn primary block" data-act="capture">${icon('plus')} Capturer</button>
+    <nav>${NAV.map(([k, l, i]) => `<a href="#/${k}" data-nav="${k}">${icon(i)}<span>${l}</span></a>`).join('')}</nav>
+    <div class="side-foot" id="sideLevel"></div>`;
+  $('#tabbar').innerHTML = `
+    <a href="#/today" data-nav="today">${icon('home', 22)}<span>Accueil</span></a>
+    <a href="#/tasks" data-nav="tasks">${icon('check', 22)}<span>Tâches</span></a>
+    <button class="fab" data-act="capture" aria-label="Capturer">${icon('plus', 26)}</button>
+    <a href="#/vision" data-nav="vision">${icon('image', 22)}<span>Vision</span></a>
+    <button data-nav="__more" data-act="more">${icon('menu', 22)}<span>Plus</span></button>`;
+}
+function sideLevel() {
+  const L = C.levelInfo();
+  const el = $('#sideLevel');
+  if (el) el.innerHTML = `<div class="lvl"><div class="lvl-top"><span>Niveau ${L.level} · ${L.title}</span><b>${nf(L.xp)} XP</b></div><div class="bar gold"><i style="width:${L.progress}%"></i></div></div>`;
+}
+
+/* ================= Composants ================= */
+const head = (title, sub = '', actions = '') => `<header class="phead"><div><h1>${title}</h1>${sub ? `<p class="muted">${sub}</p>` : ''}</div><div class="phead-actions">${actions}</div></header>`;
+const seg = (name, cur, opts) => `<div class="seg" role="tablist">${opts.map(([v, l]) => `<button class="${v === cur ? 'on' : ''}" data-act="seg" data-k="${name}" data-v="${v}">${l}</button>`).join('')}</div>`;
+const bar = (p, cls = '') => `<div class="bar ${cls}"><i style="width:${Math.max(0, Math.min(100, p))}%"></i></div>`;
+const empty = (ic, title, txt, btn = '') => `<div class="empty">${icon(ic, 28)}<b>${title}</b><p>${txt}</p>${btn}</div>`;
+const areaDot = (id) => `<span class="dot" style="background:${C.area(id).color}"></span>`;
+function ring(p, label, sub, color = 'var(--accent)') {
+  const r = 27, c = 2 * Math.PI * r;
+  return `<div class="ring"><div class="ring-svg"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="${r}" class="ring-bg"/><circle cx="32" cy="32" r="${r}" class="ring-fg" style="stroke:${color};stroke-dasharray:${c.toFixed(1)};stroke-dashoffset:${(c * (1 - Math.min(100, p) / 100)).toFixed(1)}"/></svg><b>${p}<small>%</small></b></div><div class="ring-lbl">${label}</div><div class="ring-sub">${sub}</div></div>`;
+}
+function taskItem(t) {
+  const p = t.projectId && C.byId('projects', t.projectId);
+  const late = !t.done && t.due && t.due < ymd();
+  return `<div class="item task ${t.done ? 'done' : ''}" data-act="editTask" data-id="${t.id}">
+    <button class="check p${t.priority}" data-act="toggleTask" data-id="${t.id}" aria-label="${t.done ? 'Rouvrir' : 'Terminer'}">${icon('tick', 14)}</button>
+    <div class="item-main"><div class="item-title">${esc(t.title)}</div>
+    <div class="meta">${t.due ? `<span class="${late ? 'danger' : ''}">${relDay(t.due)}${t.time ? ' · ' + t.time : ''}</span>` : ''}${p ? `<span class="tag">${esc(p.title)}</span>` : ''}${t.recur && t.recur !== 'none' ? `<span>${icon('repeat', 12)}</span>` : ''}${t.priority > 1 ? `<span class="prio p${t.priority}">${t.priority === 3 ? 'Critique' : 'Haute'}</span>` : ''}</div></div></div>`;
+}
+function eventItem(e) {
+  return `<div class="item" data-act="editEvent" data-id="${e.id}"><div class="time">${e.time || 'Journée'}</div><div class="item-main"><div class="item-title">${esc(e.title)}</div><div class="meta">${e.location ? esc(e.location) : ''}${e.end ? ` · jusqu’à ${e.end}` : ''}</div></div><a class="icon-btn" href="${C.gcalLink(e)}" target="_blank" rel="noopener" title="Ajouter à Google Agenda" data-stop>${icon('calendar', 18)}</a></div>`;
+}
+function personItem(p) {
+  const fol = p.nextFollow && p.nextFollow <= ymd();
+  return `<div class="item" data-act="editPerson" data-id="${p.id}"><div class="avatar">${initials(p.name)}</div><div class="item-main"><div class="item-title">${esc(p.name)}${p.company ? ` <span class="muted">· ${esc(p.company)}</span>` : ''}</div><div class="meta">${p.context ? `<span>${esc(p.context)}</span>` : ''}${p.nextFollow ? `<span class="${fol ? 'danger' : ''}">Relance ${relDay(p.nextFollow).toLowerCase()}</span>` : ''}</div></div>${p.phone ? `<a class="icon-btn wa" href="https://wa.me/${p.phone.replace(/[^\d]/g, '')}" target="_blank" rel="noopener" data-stop title="WhatsApp">${icon('wa', 18)}</a><a class="icon-btn" href="tel:${esc(p.phone)}" data-stop title="Appeler">${icon('phone', 18)}</a>` : ''}</div>`;
+}
+function journalItem(j) {
+  const T = JTYPES[j.type] || JTYPES.note;
+  return `<article class="jitem" data-act="editJournal" data-id="${j.id}"><div class="jicon" style="color:${T.color};background:color-mix(in srgb, ${T.color} 12%, transparent)">${icon(T.icon, 16)}</div><div class="item-main"><div class="meta"><b style="color:${T.color}">${T.label}</b><span>${relDay(j.date)}</span></div>${j.type === 'resume' ? `<pre class="report mini">${esc(j.text)}</pre>` : `<p>${esc(j.text).replace(/\n/g, '<br>')}</p>`}${j.audioId ? `<audio controls preload="none" data-audio="${j.audioId}" data-stop></audio>` : ''}</div></article>`;
+}
+function visionCard(v) {
+  const a = C.area(v.area), pr = C.visionProgress(v);
+  const img = v.imgId ? `<img data-blob="${v.imgId}" alt="">` : v.imgUrl ? `<img src="${esc(v.imgUrl)}" alt="" loading="lazy">` : '';
+  return `<figure class="vcard ${img ? 'has-img' : ''}" data-act="editVision" data-id="${v.id}" style="--c:${a.color}">${img}<figcaption><span class="vtag">${a.label}</span><h3>${esc(v.title)}</h3>${v.why ? `<p>${esc(v.why)}</p>` : ''}${pr != null ? `<div class="vprog">${bar(pr, 'light')}<small>${pr} %</small></div>` : ''}</figcaption></figure>`;
+}
+function goalItem(g) {
+  const p = C.goalProgress(g), linked = S().tasks.some((t) => t.goalId === g.id);
+  return `<div class="goal" data-act="editGoal" data-id="${g.id}"><div class="goal-top">${areaDot(g.area)}<div class="item-title">${esc(g.title)}</div><b class="goal-p">${p} %</b></div>${bar(p)}<div class="meta">${g.target ? `<span>${nf(g.current || 0)} / ${nf(g.target)}</span>` : ''}${linked ? '<span>Auto · tâches liées</span>' : ''}${g.carriedFrom ? `<span class="tag">Reporté de ${g.carriedFrom}</span>` : ''}${g.due ? `<span>${countdown(g.due)}</span>` : ''}</div></div>`;
+}
+function projectCard(p) {
+  const pr = C.projectProgress(p), n = S().tasks.filter((t) => t.projectId === p.id && !t.done).length;
+  const ppl = (p.people || []).map((id) => C.byId('people', id)).filter(Boolean);
+  return `<div class="card pcard" data-act="openProject" data-id="${p.id}"><div class="pc-top">${areaDot(p.area)}<b>${esc(p.title)}</b></div>${p.desc ? `<p class="muted small">${esc(p.desc)}</p>` : ''}${bar(pr)}<div class="meta"><span>${pr} %</span><span>${n} tâche(s) ouverte(s)</span>${p.due ? `<span class="${p.status !== 'done' && p.due < ymd() ? 'danger' : ''}">${p.status === 'done' ? 'Réalisé' : countdown(p.due)}</span>` : ''}</div>${ppl.length ? `<div class="avatars">${ppl.map((x) => `<span class="avatar sm" title="${esc(x.name)}">${initials(x.name)}</span>`).join('')}</div>` : ''}</div>`;
+}
+const S = () => C.S;
+
+/* ================= Vues ================= */
+const VIEWS = {};
+
+VIEWS.today = () => {
+  const s = S(), today = ymd(), g = C.gauges(), L = C.levelInfo();
+  const hour = new Date().getHours();
+  const hi = hour < 12 ? 'Bonjour' : hour < 18 ? 'Bon après-midi' : 'Bonsoir';
+  const late = s.tasks.filter((t) => !t.done && t.due && t.due < today).sort(C.byDue);
+  const todays = s.tasks.filter((t) => t.due === today).sort((a, b) => a.done - b.done || C.byDue(a, b));
+  const essentials = s.tasks.filter((t) => !t.done && t.due && t.due <= today && t.priority >= 2).sort((a, b) => b.priority - a.priority).slice(0, 3);
+  const evs = s.events.filter((e) => e.date === today).sort((a, b) => (a.time || '').localeCompare(b.time || ''));
+  const fol = s.people.filter((p) => p.nextFollow && p.nextFollow <= today);
+  const ck = s.checkins[today] || {};
+  const pend = s.meta.pendingReview || {};
+  const vis = s.visions.length ? s.visions[new Date().getDate() % s.visions.length] : null;
+  const doneToday = todays.filter((t) => t.done).length;
+  return `
+  ${head(`${hi}${s.profile.name ? ', ' + esc(s.profile.name) : ''}`, cap(fLong(new Date())), `<button class="btn ghost" data-act="voiceNote">${icon('mic')}<span class="hide-sm">Note vocale</span></button>`)}
+  ${s.profile.word ? `<div class="word">${icon('sparkles', 16)} Mot de l’année : <b>${esc(s.profile.word)}</b>${s.profile.yearTheme ? ` — ${esc(s.profile.yearTheme)}` : ''}</div>` : ''}
+  ${pend.week || pend.month ? `<div class="banner">${icon('flag')}<div><b>Revue ${pend.month ? 'mensuelle' : 'hebdomadaire'} en attente</b><p>3 minutes pour capitaliser sur tes victoires et tes leçons.</p></div><a class="btn primary sm" href="#/review?k=${pend.month ? 'month' : 'week'}">Commencer</a></div>` : ''}
+  <section class="card gauges">
+    <div class="rings">
+      ${ring(L.progress, `Niveau ${L.level}`, L.title, 'var(--gold)')}
+      ${ring(g.week, 'Semaine', `${g.w.done}/${g.w.planned} tâches`)}
+      ${ring(g.month, 'Mois', cap(fMonth(new Date()).split(' ')[0]))}
+      ${ring(g.year, 'Année', String(new Date().getFullYear()), 'var(--ink-2)')}
+    </div>
+    <div class="score"><div class="score-top"><span>Score d’accomplissement</span><b>${g.score}<small>/100</small></b></div>${bar(g.score, 'grad')}<div class="meta"><span>${nf(L.xp)} XP · ${nf(L.next - L.xp)} XP avant le niveau ${L.level + 1}</span></div></div>
+  </section>
+  <div class="grid2">
+    <section class="card">
+      <div class="card-h"><h2>Check-in du jour</h2></div>
+      <div class="checkin"><span>Humeur</span>${[1, 2, 3, 4, 5].map((n) => `<button class="pill ${ck.mood === n ? 'on' : ''}" data-act="checkin" data-k="mood" data-v="${n}">${['😞', '😕', '😐', '🙂', '😄'][n - 1]}</button>`).join('')}</div>
+      <div class="checkin"><span>Énergie</span>${[1, 2, 3, 4, 5].map((n) => `<button class="pill ${ck.energy === n ? 'on' : ''}" data-act="checkin" data-k="energy" data-v="${n}">${n}</button>`).join('')}</div>
+      ${s.habits.length ? `<div class="habits-row">${s.habits.map((h) => `<button class="hchip ${h.log[today] ? 'on' : ''}" data-act="habit" data-id="${h.id}">${icon('tick', 14)} ${esc(h.title)}<small>${C.habitStreak(h)}${icon('flame', 12)}</small></button>`).join('')}</div>` : `<p class="muted small">Ajoute des habitudes dans <a href="#/habits">Habitudes</a>.</p>`}
+    </section>
+    <section class="card">
+      <div class="card-h"><h2>Les 3 essentiels</h2><span class="muted small">${doneToday}/${todays.length} faites aujourd’hui</span></div>
+      ${essentials.length ? `<div class="list">${essentials.map(taskItem).join('')}</div>` : `<p class="muted small">Marque une tâche en priorité haute (!) ou critique (!!) pour la voir ici.</p>`}
+    </section>
+  </div>
+  <section class="card">
+    <div class="card-h"><h2>Aujourd’hui</h2><button class="btn ghost sm" data-act="newTask" data-due="${today}">${icon('plus', 16)} Tâche</button></div>
+    ${quickAdd()}
+    ${late.length ? `<div class="late"><div class="late-h"><span class="danger">${late.length} en retard</span><button class="link" data-act="rescheduleLate">Tout reporter à aujourd’hui</button></div><div class="list">${late.slice(0, 5).map(taskItem).join('')}</div></div>` : ''}
+    <div class="list">${todays.map(taskItem).join('') || `<p class="muted small pad">Rien de prévu. Capture une tâche ci-dessus.</p>`}</div>
+  </section>
+  <div class="grid2">
+    <section class="card"><div class="card-h"><h2>Agenda</h2><a class="link" href="#/agenda">Tout voir</a></div><div class="list">${evs.map(eventItem).join('') || '<p class="muted small pad">Aucun rendez-vous aujourd’hui.</p>'}</div></section>
+    <section class="card"><div class="card-h"><h2>Relances</h2><a class="link" href="#/people">Réseau</a></div><div class="list">${fol.map(personItem).join('') || '<p class="muted small pad">Aucune relance due.</p>'}</div></section>
+  </div>
+  <section class="card summary">
+    <div class="card-h"><h2>Résumé du jour</h2><span class="muted small">Auto à ${s.profile.summaryHour}h</span></div>
+    <p class="muted small">Généré automatiquement chaque soir. Envoie-le sur WhatsApp, par e-mail ou à ton automatisation.</p>
+    <div class="btns"><button class="btn primary" data-act="sendReport" data-k="day" data-to="wa">${icon('wa', 18)} WhatsApp</button><button class="btn ghost" data-act="go" data-href="#/reports?k=day">${icon('chart', 18)} Voir</button></div>
+  </section>
+  ${vis ? `<section class="vision-strip">${visionCard(vis)}</section>` : ''}`;
+};
+
+function quickAdd(id = 'qa') {
+  return `<form class="quick" data-quick><input id="${id}" name="q" autocomplete="off" placeholder="Ex : Appeler Awa demain 10h !! #wallet" enterkeyhint="done"><button type="button" class="icon-btn" data-act="dictate" title="Dicter">${icon('mic', 18)}</button><button class="icon-btn solid" aria-label="Ajouter">${icon('plus', 18)}</button></form>`;
+}
+
+VIEWS.tasks = () => {
+  const s = S(), today = ymd(), [ws, we] = C.weekRange();
+  const f = {
+    today: (t) => !t.done && t.due && t.due <= today,
+    week: (t) => !t.done && t.due && t.due <= we,
+    upcoming: (t) => !t.done && t.due && t.due > today,
+    inbox: (t) => !t.done && !t.due,
+    all: (t) => !t.done,
+    done: (t) => t.done,
+  }[ui.taskTab];
+  let list = s.tasks.filter(f);
+  list = ui.taskTab === 'done' ? list.sort((a, b) => (b.doneAt || '').localeCompare(a.doneAt || '')).slice(0, 100) : list.sort(C.byDue);
+  const groups = {};
+  list.forEach((t) => { const k = ui.taskTab === 'done' ? ymd(new Date(t.doneAt || t.created)) : t.due ? (t.due < today ? 'late' : t.due) : 'none'; (groups[k] = groups[k] || []).push(t); });
+  const label = (k) => (k === 'late' ? '<span class="danger">En retard</span>' : k === 'none' ? 'Sans date' : relDay(k));
+  return `${head('Tâches', `${s.tasks.filter((t) => !t.done).length} ouvertes · ${C.rangeStats(ws, we).accomplished.length} terminées cette semaine`, `<button class="btn primary" data-act="newTask">${icon('plus', 18)}<span class="hide-sm">Nouvelle</span></button>`)}
+  ${quickAdd('qa2')}
+  <p class="hint">Astuce : « demain », « lundi », « 25/12 », « 14h30 », « ! » haute, « !! » critique, « #projet », « chaque semaine ».</p>
+  ${seg('taskTab', ui.taskTab, [['today', "Aujourd'hui"], ['week', 'Semaine'], ['upcoming', 'À venir'], ['inbox', 'Boîte'], ['all', 'Toutes'], ['done', 'Terminées']])}
+  ${Object.keys(groups).length ? Object.entries(groups).map(([k, ts]) => `<section class="group"><h3 class="gh">${label(k)} <span>${ts.length}</span></h3><div class="list card flush">${ts.map(taskItem).join('')}</div></section>`).join('') : empty('check', 'Tout est sous contrôle', 'Aucune tâche dans cette vue.')}`;
+};
+
+VIEWS.vision = () => {
+  const s = S();
+  const vs = s.visions.filter((v) => ui.vArea === 'all' || v.area === ui.vArea);
+  return `${head('Vision board', s.profile.yearTheme ? esc(s.profile.yearTheme) : 'Ce que tu construis — visualisé chaque jour.', `<button class="btn primary" data-act="newVision">${icon('plus', 18)}<span class="hide-sm">Vision</span></button>`)}
+  <div class="chips scroll"><button class="chip ${ui.vArea === 'all' ? 'on' : ''}" data-act="seg" data-k="vArea" data-v="all">Toutes</button>${AREAS.map((a) => `<button class="chip ${ui.vArea === a.id ? 'on' : ''}" data-act="seg" data-k="vArea" data-v="${a.id}">${areaDot(a.id)}${a.label}</button>`).join('')}</div>
+  ${vs.length ? `<div class="masonry">${vs.map(visionCard).join('')}</div>` : empty('image', 'Ton board est vide', 'Ajoute une image et une intention pour chaque domaine de ta vie.', `<button class="btn primary" data-act="newVision">${icon('plus', 18)} Ajouter une vision</button>`)}`;
+};
+
+VIEWS.goals = () => {
+  const h = ui.goalH, key = C.periodKey(h, ui.goalRef);
+  const gs = C.goalsOf(h, key);
+  const avg = gs.length ? Math.round(gs.reduce((a, g) => a + C.goalProgress(g), 0) / gs.length) : 0;
+  const lbl = h === 'year' ? key : h === 'month' ? cap(fMonth(ui.goalRef)) : (() => { const s0 = startOfWeek(ui.goalRef); return `Semaine ${key.split('W')[1]} · ${fShort(ymd(s0))} → ${fShort(ymd(addDays(s0, 6)))}`; })();
+  const parentH = h === 'week' ? 'month' : h === 'month' ? 'year' : null;
+  return `${head('Objectifs', 'Année → mois → semaine. Les objectifs non atteints sont reportés automatiquement.', `<button class="btn primary" data-act="newGoal">${icon('plus', 18)}<span class="hide-sm">Objectif</span></button>`)}
+  ${seg('goalH', h, [['year', 'Année'], ['month', 'Mois'], ['week', 'Semaine']])}
+  <div class="period"><button class="icon-btn" data-act="goalNav" data-d="-1">${icon('left')}</button><b>${lbl}</b><button class="icon-btn" data-act="goalNav" data-d="1">${icon('right')}</button></div>
+  <section class="card"><div class="score-top"><span>Avancement global</span><b>${avg}<small> %</small></b></div>${bar(avg, 'grad')}</section>
+  ${gs.length ? `<div class="list goals">${gs.map(goalItem).join('')}</div>` : empty('target', 'Aucun objectif sur cette période', parentH ? 'Décline tes objectifs de niveau supérieur en actions concrètes.' : 'Fixe 3 à 5 objectifs majeurs pour l’année.', parentH ? `<button class="btn ghost" data-act="deriveGoals">${icon('sparkles', 18)} Importer depuis ${parentH === 'year' ? "l'année" : 'le mois'}</button>` : '')}`;
+};
+
+VIEWS.projects = () => {
+  const s = S();
+  const cols = [['todo', 'À réaliser'], ['doing', 'En cours'], ['done', 'Réalisés']];
+  const col = (st) => s.projects.filter((p) => p.status === st).sort((a, b) => (a.due || '9').localeCompare(b.due || '9'));
+  return `${head('Projets', `${col('doing').length} en cours · ${col('done').length} réalisés`, `<button class="btn primary" data-act="newProject">${icon('plus', 18)}<span class="hide-sm">Projet</span></button>`)}
+  <div class="only-sm">${seg('projTab', ui.projTab, cols)}</div>
+  <div class="kanban">${cols.map(([k, l]) => `<section class="kcol ${ui.projTab === k ? 'sel' : ''}"><h3 class="gh">${l} <span>${col(k).length}</span></h3>${col(k).map(projectCard).join('') || `<p class="muted small pad">Vide</p>`}</section>`).join('')}</div>`;
+};
+
+VIEWS.project = ({ id }) => {
+  const p = C.byId('projects', id);
+  if (!p) return empty('folder', 'Projet introuvable', '');
+  const ts = S().tasks.filter((t) => t.projectId === id).sort((a, b) => a.done - b.done || C.byDue(a, b));
+  const pr = C.projectProgress(p);
+  const ppl = (p.people || []).map((x) => C.byId('people', x)).filter(Boolean);
+  return `${head(esc(p.title), `${C.area(p.area).label}${p.due ? ' · échéance ' + fDay(p.due) + ' (' + countdown(p.due) + ')' : ''}`, `<button class="btn ghost" data-act="editProject" data-id="${id}">${icon('edit', 18)}<span class="hide-sm">Modifier</span></button>`)}
+  <a class="back" href="#/projects">${icon('left', 16)} Projets</a>
+  <section class="card"><div class="score-top"><span>Avancement</span><b>${pr}<small> %</small></b></div>${bar(pr, 'grad')}${p.desc ? `<p class="muted">${esc(p.desc)}</p>` : ''}
+  <div class="seg sm">${[['todo', 'À réaliser'], ['doing', 'En cours'], ['done', 'Réalisé']].map(([v, l]) => `<button class="${p.status === v ? 'on' : ''}" data-act="projStatus" data-id="${id}" data-v="${v}">${l}</button>`).join('')}</div></section>
+  <section class="card"><div class="card-h"><h2>Tâches</h2><button class="btn ghost sm" data-act="newTask" data-project="${id}">${icon('plus', 16)} Tâche</button></div><div class="list">${ts.map(taskItem).join('') || '<p class="muted small pad">Découpe ce projet en tâches concrètes.</p>'}</div></section>
+  ${ppl.length ? `<section class="card"><div class="card-h"><h2>Personnes impliquées</h2></div><div class="list">${ppl.map(personItem).join('')}</div></section>` : ''}`;
+};
+
+VIEWS.agenda = () => {
+  const s = S(), ref = ui.agRef, first = new Date(ref.getFullYear(), ref.getMonth(), 1);
+  const start = startOfWeek(first), today = ymd();
+  const cells = [];
+  for (let i = 0; i < 42; i++) {
+    const d = addDays(start, i), k = ymd(d);
+    if (i >= 35 && d.getMonth() !== ref.getMonth()) break;
+    const n = s.events.filter((e) => e.date === k).length, t = s.tasks.filter((x) => x.due === k && !x.done).length;
+    const pd = s.projects.some((p) => p.due === k && p.status !== 'done');
+    cells.push(`<button class="cday ${d.getMonth() !== ref.getMonth() ? 'out' : ''} ${k === today ? 'today' : ''} ${k === ui.agSel ? 'sel' : ''}" data-act="agSel" data-v="${k}"><span>${d.getDate()}</span><i>${n ? '<b class="e"></b>' : ''}${t ? '<b class="t"></b>' : ''}${pd ? '<b class="p"></b>' : ''}</i></button>`);
+  }
+  const sel = ui.agSel;
+  const evs = s.events.filter((e) => e.date === sel).sort((a, b) => (a.time || '').localeCompare(b.time || ''));
+  const ts = s.tasks.filter((t) => t.due === sel).sort(C.byDue);
+  const pds = s.projects.filter((p) => p.due === sel);
+  return `${head('Agenda', 'Tâches, rendez-vous et échéances au même endroit.', `<button class="btn ghost" data-act="exportICS" title="Exporter vers le calendrier du téléphone">${icon('download', 18)}<span class="hide-sm">Sync calendrier</span></button><button class="btn primary" data-act="newEvent" data-date="${sel}">${icon('plus', 18)}<span class="hide-sm">Rendez-vous</span></button>`)}
+  <section class="card cal"><div class="period"><button class="icon-btn" data-act="agNav" data-d="-1">${icon('left')}</button><b>${cap(fMonth(ref))}</b><button class="icon-btn" data-act="agNav" data-d="1">${icon('right')}</button></div>
+  <div class="cgrid">${['L', 'M', 'M', 'J', 'V', 'S', 'D'].map((d) => `<div class="cwd">${d}</div>`).join('')}${cells.join('')}</div>
+  <div class="legend"><span><b class="e"></b>Rendez-vous</span><span><b class="t"></b>Tâches</span><span><b class="p"></b>Échéance projet</span></div></section>
+  <section class="card"><div class="card-h"><h2>${cap(relDay(sel))}</h2><button class="btn ghost sm" data-act="newTask" data-due="${sel}">${icon('plus', 16)} Tâche</button></div>
+  <div class="list">${evs.map(eventItem).join('')}${pds.map((p) => `<div class="item" data-act="openProject" data-id="${p.id}"><div class="time">${icon('flag', 16)}</div><div class="item-main"><div class="item-title">Échéance : ${esc(p.title)}</div></div></div>`).join('')}${ts.map(taskItem).join('')}${!evs.length && !ts.length && !pds.length ? '<p class="muted small pad">Journée libre.</p>' : ''}</div></section>
+  <section class="card"><div class="card-h"><h2>Connexion calendrier</h2></div><p class="muted small">« Sync calendrier » génère un fichier .ics avec alarmes : ouvre-le sur ton téléphone pour l’ajouter à Google Agenda, Apple Calendrier ou Outlook (rappels natifs). Chaque rendez-vous a aussi un bouton Google Agenda direct.</p><div class="btns"><label class="btn ghost">${icon('upload', 18)} Importer un .ics<input type="file" accept=".ics,text/calendar" hidden data-change="importICS"></label></div></section>`;
+};
+
+VIEWS.journal = () => {
+  const s = S();
+  const types = Object.entries(JTYPES).filter(([k]) => k !== 'resume');
+  const list = s.journal.filter((j) => ui.jFilter === 'all' || j.type === ui.jFilter || (ui.jFilter === 'lessons' && ['erreur', 'echec', 'difficulte', 'lecon'].includes(j.type)) || (ui.jFilter === 'doubts' && ['doute', 'question'].includes(j.type)));
+  const groups = {};
+  list.slice(0, 200).forEach((j) => (groups[j.date] = groups[j.date] || []).push(j));
+  return `${head('Journal', 'Victoires, erreurs, échecs, difficultés, doutes, questions, leçons.')}
+  <section class="card composer">
+    <div class="chips scroll">${types.map(([k, t]) => `<button class="chip ${ui.jType === k ? 'on' : ''}" data-act="seg" data-k="jType" data-v="${k}" style="--c:${t.color}">${icon(t.icon, 14)}${t.label}</button>`).join('')}</div>
+    <form data-journal><div class="ta-wrap"><textarea id="jtext" name="text" rows="3" placeholder="${{ victoire: 'Qu’as-tu accompli ?', erreur: 'Quelle erreur, et que ferais-tu différemment ?', echec: 'Qu’est-ce qui n’a pas marché ? Pourquoi ?', difficulte: 'Quel obstacle rencontres-tu ?', doute: 'Qu’est-ce qui te fait douter ?', question: 'Quelle question te travaille ?', lecon: 'Quelle leçon retiens-tu ?', idee: 'Note ton idée…', gratitude: 'Pour quoi es-tu reconnaissant ?' }[ui.jType] || 'Écris librement…'}"></textarea></div>
+    <div class="btns"><button type="button" class="btn ghost" data-act="dictate" data-target="jtext">${icon('mic', 18)} Dicter</button><button type="button" class="btn ghost" data-act="recordAudio">${icon('rec', 14)} Mémo audio</button><span class="sp"></span><button class="btn primary">Enregistrer</button></div></form>
+  </section>
+  <div class="chips scroll">${[['all', 'Tout'], ['victoire', 'Victoires'], ['lessons', 'Erreurs & leçons'], ['doubts', 'Doutes & questions'], ['idee', 'Idées'], ['resume', 'Résumés auto']].map(([k, l]) => `<button class="chip ${ui.jFilter === k ? 'on' : ''}" data-act="seg" data-k="jFilter" data-v="${k}">${l}</button>`).join('')}</div>
+  ${Object.keys(groups).length ? Object.entries(groups).map(([d, js]) => `<section class="group"><h3 class="gh">${relDay(d)}</h3><div class="card flush">${js.map(journalItem).join('')}</div></section>`).join('') : empty('book', 'Journal vide', 'Écris ou dicte ta première entrée.')}`;
+};
+
+VIEWS.people = () => {
+  const q = ui.pq.toLowerCase();
+  const list = S().people.filter((p) => !q || [p.name, p.company, p.context, p.tags].join(' ').toLowerCase().includes(q)).sort((a, b) => (a.nextFollow || '9').localeCompare(b.nextFollow || '9'));
+  return `${head('Personnes', `${S().people.length} contacts · réseau & relances`, `<button class="btn primary" data-act="newPerson">${icon('plus', 18)}<span class="hide-sm">Personne</span></button>`)}
+  <div class="search">${icon('search', 18)}<input id="pq" placeholder="Rechercher nom, entreprise, contexte…" value="${esc(ui.pq)}" data-input="pq"></div>
+  ${list.length ? `<div class="list card flush">${list.map(personItem).join('')}</div>` : empty('users', 'Aucune personne', 'Note chaque rencontre clé : contexte, date, prochaine relance.')}`;
+};
+
+VIEWS.habits = () => {
+  const s = S(), days = [...Array(7)].map((_, i) => addDays(new Date(), i - 6));
+  return `${head('Habitudes', `Régularité 7 jours : ${C.habitWeekRate() ?? 0} %`, `<button class="btn primary" data-act="newHabit">${icon('plus', 18)}<span class="hide-sm">Habitude</span></button>`)}
+  ${s.habits.length ? `<section class="card flush">${s.habits.map((h) => `<div class="habit"><div class="item-main" data-act="editHabit" data-id="${h.id}"><div class="item-title">${esc(h.title)}</div><div class="meta"><span>${icon('flame', 12)} ${C.habitStreak(h)} j</span></div></div><div class="hdays">${days.map((d) => { const k = ymd(d); return `<button class="hday ${h.log[k] ? 'on' : ''}" data-act="habit" data-id="${h.id}" data-d="${k}" title="${fDay(k)}"><small>${'DLMMJVS'[d.getDay()]}</small>${icon('tick', 12)}</button>`; }).join('')}</div></div>`).join('')}</section>` : empty('repeat', 'Aucune habitude', 'Sport, lecture, prière, prospection… construis ta régularité.')}`;
+};
+
+function chart14() {
+  const days = [...Array(14)].map((_, i) => ymd(addDays(new Date(), i - 13)));
+  const vals = days.map((d) => S().tasks.filter((t) => t.done && t.doneAt && ymd(new Date(t.doneAt)) === d).length);
+  const max = Math.max(4, ...vals), W = 560, H = 140, bw = W / 14;
+  return `<svg class="chart" viewBox="0 0 ${W} ${H + 22}" preserveAspectRatio="none" role="img" aria-label="Tâches terminées sur 14 jours">${vals.map((v, i) => { const h = Math.max(2, (v / max) * H); return `<rect x="${i * bw + 6}" y="${H - h}" width="${bw - 12}" height="${h}" rx="4" class="${days[i] === ymd() ? 'cur' : ''}"><title>${fDay(days[i])} : ${v}</title></rect>${v ? `<text x="${i * bw + bw / 2}" y="${H - h - 5}" text-anchor="middle">${v}</text>` : ''}<text x="${i * bw + bw / 2}" y="${H + 16}" text-anchor="middle" class="ax">${parseYmd(days[i]).getDate()}</text>`; }).join('')}</svg>`;
+}
+
+VIEWS.reports = ({ k }) => {
+  if (k && ['day', 'week', 'month', 'year'].includes(k) && ui._rk !== location.hash) { ui.rKind = k; ui._rk = location.hash; }
+  const r = C.buildReport(ui.rKind, ui.rRef);
+  const s = S();
+  return `${head('Rapports', 'Générés automatiquement chaque jour, semaine, mois et année.')}
+  ${seg('rKind', ui.rKind, [['day', 'Jour'], ['week', 'Semaine'], ['month', 'Mois'], ['year', 'Année']])}
+  <div class="period"><button class="icon-btn" data-act="rNav" data-d="-1">${icon('left')}</button><b>${esc(r.title)}</b><button class="icon-btn" data-act="rNav" data-d="1">${icon('right')}</button></div>
+  <div class="grid2">
+    <section class="card"><pre class="report">${esc(r.text)}</pre>
+    <div class="btns"><button class="btn primary" data-act="sendReport" data-k="${ui.rKind}" data-to="wa">${icon('wa', 18)} WhatsApp</button><button class="btn ghost" data-act="sendReport" data-k="${ui.rKind}" data-to="share">${icon('share', 18)} Partager</button><button class="btn ghost" data-act="sendReport" data-k="${ui.rKind}" data-to="mail">${icon('mail', 18)} E-mail</button><button class="btn ghost" data-act="sendReport" data-k="${ui.rKind}" data-to="copy">${icon('copy', 18)} Copier</button>${s.profile.webhook ? `<button class="btn ghost" data-act="sendReport" data-k="${ui.rKind}" data-to="hook">${icon('zap', 18)} Automatisation</button>` : ''}</div></section>
+    <div>
+      <section class="card"><div class="card-h"><h2>14 derniers jours</h2><span class="muted small">tâches terminées</span></div>${chart14()}</section>
+      <section class="card"><div class="card-h"><h2>Succès</h2></div><div class="badges">${C.badges().map((b) => `<div class="badge ${b.ok ? 'ok' : ''}" title="${b.desc}">${icon('trophy', 18)}<b>${b.label}</b><small>${b.desc}</small></div>`).join('')}</div></section>
+    </div>
+  </div>
+  ${s.reports.length ? `<section class="group"><h3 class="gh">Archives automatiques <span>${s.reports.length}</span></h3><div class="card flush">${s.reports.slice(0, 30).map((x) => `<div class="item" data-act="openArchive" data-id="${x.id}"><div class="time">${icon('note', 16)}</div><div class="item-main"><div class="item-title">${esc(x.title)}</div><div class="meta"><span>${fDay(ymd(new Date(x.created)))}</span></div></div></div>`).join('')}</div></section>` : ''}`;
+};
+
+VIEWS.review = ({ k = 'week' }) => {
+  const isM = k === 'month';
+  const key = isM ? (S().meta.pendingReview?.month || monthKey(new Date())) : (S().meta.pendingReview?.week || isoWeek(new Date()));
+  const prev = S().reviews[key] || {};
+  const r = C.buildReport(isM ? 'month' : 'week', isM ? parseYmd(key + '-01') : new Date());
+  const F = (n, l, ph) => `<div class="field"><label class="fl">${l}</label><div class="ta-wrap"><textarea id="rv_${n}" name="${n}" rows="3" placeholder="${ph}">${esc(prev[n] || '')}</textarea><button type="button" class="mic" data-act="dictate" data-target="rv_${n}">${icon('mic', 16)}</button></div></div>`;
+  return `${head(isM ? 'Revue mensuelle' : 'Revue hebdomadaire', key)}
+  <a class="back" href="#/today">${icon('left', 16)} Retour</a>
+  <section class="card"><details><summary>Voir le bilan chiffré</summary><pre class="report">${esc(r.text)}</pre></details></section>
+  <form class="card form" data-review="${k}" data-key="${key}">
+    ${F('wins', 'Victoires', 'Une par ligne')}
+    ${F('mistakes', 'Erreurs & échecs', 'Ce qui n’a pas marché')}
+    ${F('hard', 'Difficultés rencontrées', 'Obstacles, blocages')}
+    ${F('doubts', 'Doutes & questionnements', 'Ce qui te travaille')}
+    ${F('lessons', 'Leçons apprises', 'Ce que tu retiens')}
+    ${F('next', isM ? 'Objectifs du mois prochain' : 'Priorités de la semaine prochaine', isM ? 'Un objectif par ligne → créés automatiquement' : 'Une par ligne → tâches créées lundi')}
+    <div class="field"><label class="fl">Note de la ${isM ? 'période' : 'semaine'} : <output id="rvn">${prev.rating || 7}</output>/10</label><input type="range" name="rating" min="1" max="10" value="${prev.rating || 7}" oninput="rvn.value=this.value"></div>
+    <div class="form-actions"><span class="sp"></span><button class="btn primary">Valider la revue (+50 XP)</button></div>
+  </form>`;
+};
+
+VIEWS.settings = () => {
+  const p = S().profile, perm = 'Notification' in window ? Notification.permission : 'unsupported';
+  return `${head('Réglages', 'Profil, notifications, automatisations, sauvegarde.')}
+  <form class="card form" data-settings>
+    <h2>Profil</h2>
+    <div class="row2"><div class="field"><label class="fl">Prénom</label><input name="name" value="${esc(p.name)}"></div><div class="field"><label class="fl">Mot de l’année</label><input name="word" value="${esc(p.word)}" placeholder="Discipline"></div></div>
+    <div class="field"><label class="fl">Thème / intention de l’année</label><input name="yearTheme" value="${esc(p.yearTheme)}" placeholder="L’année de l’exécution"></div>
+    <div class="row2"><div class="field"><label class="fl">Numéro WhatsApp (indicatif inclus)</label><input name="whatsapp" type="tel" value="${esc(p.whatsapp)}" placeholder="+225 07 00 00 00 00"></div><div class="field"><label class="fl">E-mail des rapports</label><input name="email" type="email" value="${esc(p.email)}"></div></div>
+    <h2>Rythme & rappels</h2>
+    <div class="row3"><div class="field"><label class="fl">Brief du matin</label><select name="morningHour">${[5, 6, 7, 8, 9].map((h) => `<option ${+p.morningHour === h ? 'selected' : ''} value="${h}">${h}h</option>`).join('')}</select></div><div class="field"><label class="fl">Résumé du soir</label><select name="summaryHour">${[18, 19, 20, 21, 22, 23].map((h) => `<option ${+p.summaryHour === h ? 'selected' : ''} value="${h}">${h}h</option>`).join('')}</select></div><div class="field"><label class="fl">Rappel avant</label><select name="remindLead">${[0, 5, 10, 15, 30, 60].map((m) => `<option ${+p.remindLead === m ? 'selected' : ''} value="${m}">${m} min</option>`).join('')}</select></div></div>
+    <h2>Automatisations</h2>
+    <div class="field"><label class="fl">Webhook (n8n, Make, Zapier…)</label><input name="webhook" type="url" value="${esc(p.webhook)}" placeholder="https://hook.eu1.make.com/…"><small class="muted">Reçoit les résumés quotidiens, bilans hebdo/mensuels/annuels en JSON → envoi WhatsApp auto (WhatsApp Cloud API / Twilio), e-mail, Google Sheets, Notion…</small></div>
+    <label class="switch"><input type="checkbox" name="autoWebhook" ${p.autoWebhook ? 'checked' : ''}><span></span> Envoyer automatiquement le résumé quotidien au webhook</label>
+    <h2>Apparence</h2>
+    ${`<div class="seg sm">${[['auto', 'Auto'], ['light', 'Clair'], ['dark', 'Sombre']].map(([v, l]) => `<label class="${p.theme === v ? 'on' : ''}"><input type="radio" name="theme" value="${v}" ${p.theme === v ? 'checked' : ''} hidden>${l}</label>`).join('')}</div>`}
+    <div class="form-actions"><span class="sp"></span><button class="btn primary">Enregistrer</button></div>
+  </form>
+  <section class="card"><h2>Connexions</h2>
+    <div class="conn"><div>${icon('bell')}<div><b>Notifications</b><small>${perm === 'granted' ? 'Activées' : perm === 'denied' ? 'Bloquées dans le navigateur' : perm === 'unsupported' ? 'Non supportées ici' : 'Désactivées'}</small></div></div><button class="btn ghost sm" data-act="enableNotif">${perm === 'granted' ? 'Tester' : 'Activer'}</button></div>
+    <div class="conn"><div>${icon('zap')}<div><b>Webhook</b><small>${p.webhook ? 'Configuré' : 'Non configuré'}</small></div></div><button class="btn ghost sm" data-act="testHook" ${p.webhook ? '' : 'disabled'}>Tester</button></div>
+    <div class="conn"><div>${icon('calendar')}<div><b>Calendrier du téléphone</b><small>Export .ics avec alarmes natives</small></div></div><button class="btn ghost sm" data-act="exportICS">Exporter</button></div>
+    <div class="conn"><div>${icon('download')}<div><b>Installer l’application</b><small>Écran d’accueil téléphone & ordinateur</small></div></div><button class="btn ghost sm" data-act="install">Installer</button></div>
+  </section>
+  <section class="card"><h2>Données</h2><p class="muted small">Tes données restent sur cet appareil (hors ligne, privé). Sauvegarde régulièrement pour les transférer vers un autre appareil.</p>
+    <div class="btns"><button class="btn ghost" data-act="backup">${icon('download', 18)} Sauvegarder</button><label class="btn ghost">${icon('upload', 18)} Restaurer<input type="file" accept="application/json" hidden data-change="restore"></label><button class="btn ghost" data-act="loadDemo">${icon('sparkles', 18)} Charger l’exemple</button><button class="btn ghost danger" data-act="reset">${icon('trash', 18)} Tout effacer</button></div>
+  </section>`;
+};
+
+/* ================= Feuilles & formulaires ================= */
+function openSheet(title, body, { focus = false, wide = false } = {}) {
+  const root = $('#sheet-root');
+  root.innerHTML = `<div class="scrim" data-act="closeSheet"></div><div class="sheet ${wide ? 'wide' : ''}" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="grab"></div><div class="sheet-h"><h3>${title}</h3><button class="icon-btn" data-act="closeSheet" aria-label="Fermer">${icon('x')}</button></div><div class="sheet-b">${body}</div></div>`;
+  requestAnimationFrame(() => root.classList.add('open'));
+  hydrate(root);
+  if (focus) setTimeout(() => root.querySelector('input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=file]),textarea')?.focus(), 60);
+}
+function closeSheet() { const r = $('#sheet-root'); r.classList.remove('open'); stopDictation(); setTimeout(() => { if (!r.classList.contains('open')) r.innerHTML = ''; }, 220); }
+
+const opt = (arr) => arr.map(([v, l]) => ({ v, l }));
+function fieldHtml(f, vals) {
+  if (f.type === 'row') return `<div class="row2">${f.fields.map((x) => fieldHtml(x, vals)).join('')}</div>`;
+  const v = vals[f.name] ?? f.value ?? '';
+  const lab = `<label class="fl" for="f_${f.name}">${f.label}</label>`;
+  switch (f.type) {
+    case 'textarea': return `<div class="field">${lab}<div class="ta-wrap"><textarea id="f_${f.name}" name="${f.name}" rows="${f.rows || 3}" placeholder="${esc(f.ph || '')}">${esc(v)}</textarea><button type="button" class="mic" data-act="dictate" data-target="f_${f.name}">${icon('mic', 16)}</button></div></div>`;
+    case 'select': return `<div class="field">${lab}<select id="f_${f.name}" name="${f.name}">${f.options.map((o) => `<option value="${esc(o.v)}" ${String(o.v) === String(v) ? 'selected' : ''}>${esc(o.l)}</option>`).join('')}</select></div>`;
+    case 'chips': { const arr = v || []; return `<div class="field">${lab}<div class="chips wrap">${f.options.map((o) => `<label class="chip"><input type="checkbox" name="${f.name}" value="${esc(o.v)}" ${arr.includes(o.v) ? 'checked' : ''} hidden><span>${esc(o.l)}</span></label>`).join('') || '<span class="muted small">Aucun élément</span>'}</div></div>`; }
+    case 'range': return `<div class="field"><label class="fl">${f.label} : <output>${v || 0}</output> %</label><input type="range" name="${f.name}" min="0" max="100" step="5" value="${v || 0}" oninput="this.previousElementSibling.querySelector('output').value=this.value"></div>`;
+    case 'image': return `<div class="field">${lab}<label class="drop">${icon('image', 22)}<span>Choisir une photo</span><input type="file" name="${f.name}" accept="image/*" hidden data-change="previewImg"></label><img class="preview" ${vals.imgId ? `data-blob="${vals.imgId}"` : vals.imgUrl ? `src="${esc(vals.imgUrl)}"` : 'hidden'} alt=""></div>`;
+    case 'check': return `<label class="switch"><input type="checkbox" name="${f.name}" ${v ? 'checked' : ''}><span></span> ${f.label}</label>`;
+    default: return `<div class="field">${lab}<input id="f_${f.name}" type="${f.type || 'text'}" name="${f.name}" value="${esc(v)}" placeholder="${esc(f.ph || '')}" ${f.required ? 'required' : ''} ${f.type === 'number' ? 'step="any"' : ''}></div>`;
+  }
+}
+function openForm({ title, fields, values = {}, onSubmit, onDelete, submit = 'Enregistrer', extra = '', focus = false }) {
+  const flat = fields.flatMap((f) => (f.type === 'row' ? f.fields : [f]));
+  openSheet(title, `<form class="form" id="sheetForm">${fields.map((f) => fieldHtml(f, values)).join('')}${extra}<div class="form-actions">${onDelete ? `<button type="button" class="btn ghost danger" data-del>${icon('trash', 18)}</button>` : ''}<span class="sp"></span><button type="button" class="btn ghost" data-act="closeSheet">Annuler</button><button class="btn primary">${submit}</button></div></form>`, { focus });
+  const form = $('#sheetForm');
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    const d = {};
+    for (const f of flat) {
+      if (f.type === 'chips') d[f.name] = $$(`[name="${f.name}"]:checked`, form).map((i) => i.value);
+      else if (f.type === 'image') d[f.name] = form.querySelector(`[name="${f.name}"]`).files[0] || null;
+      else if (f.type === 'check') d[f.name] = form.elements[f.name].checked;
+      else if (f.type === 'number' || f.type === 'range') d[f.name] = form.elements[f.name].value === '' ? null : Number(form.elements[f.name].value);
+      else d[f.name] = form.elements[f.name].value.trim();
+    }
+    if ((await onSubmit(d)) !== false) closeSheet();
+  };
+  if (onDelete) form.querySelector('[data-del]').onclick = () => { if (confirm('Supprimer définitivement ?')) { onDelete(); closeSheet(); } };
+}
+
+const areaOpts = () => AREAS.map((a) => ({ v: a.id, l: a.label }));
+const projOpts = () => [{ v: '', l: '— Aucun —' }, ...S().projects.filter((p) => p.status !== 'done').map((p) => ({ v: p.id, l: p.title }))];
+const goalOpts = () => [{ v: '', l: '— Aucun —' }, ...S().goals.filter((g) => C.goalProgress(g) < 100).map((g) => ({ v: g.id, l: `${g.title} (${g.horizon === 'year' ? 'année' : g.horizon === 'month' ? 'mois' : 'semaine'})` }))];
+const peopleOpts = () => S().people.map((p) => ({ v: p.id, l: p.name }));
+
+function taskForm(t = {}) {
+  const isNew = !t.id;
+  openForm({
+    title: isNew ? 'Nouvelle tâche' : 'Tâche', values: { priority: 1, recur: 'none', remind: true, ...t }, focus: isNew,
+    fields: [
+      { name: 'title', label: 'Titre', required: true, ph: 'Que faut-il faire ?' },
+      { type: 'row', fields: [{ name: 'due', label: 'Échéance', type: 'date' }, { name: 'time', label: 'Heure', type: 'time' }] },
+      { type: 'row', fields: [{ name: 'priority', label: 'Priorité', type: 'select', options: opt([[1, 'Normale'], [2, 'Haute'], [3, 'Critique']]) }, { name: 'recur', label: 'Répétition', type: 'select', options: opt([['none', 'Aucune'], ['daily', 'Chaque jour'], ['weekly', 'Chaque semaine'], ['monthly', 'Chaque mois']]) }] },
+      { type: 'row', fields: [{ name: 'projectId', label: 'Projet', type: 'select', options: projOpts() }, { name: 'goalId', label: 'Objectif', type: 'select', options: goalOpts() }] },
+      { name: 'people', label: 'Personnes', type: 'chips', options: peopleOpts() },
+      { name: 'notes', label: 'Notes', type: 'textarea', rows: 2 },
+      { name: 'remind', label: 'Me rappeler à l’heure prévue', type: 'check' },
+    ],
+    extra: !isNew && t.due ? `<div class="btns"><a class="btn ghost sm" target="_blank" rel="noopener" href="${C.gcalLink({ title: t.title, date: t.due, time: t.time, notes: t.notes })}">${icon('calendar', 16)} Google Agenda</a><a class="btn ghost sm" target="_blank" rel="noopener" href="${C.waLink('Rappel : ' + t.title + (t.due ? ' — ' + fDay(t.due) + (t.time ? ' ' + t.time : '') : ''))}">${icon('wa', 16)} WhatsApp</a></div>` : '',
+    onSubmit: (d) => { d.priority = +d.priority; C.upsert('tasks', { ...t, ...d, done: t.done || false }); toast(isNew ? 'Tâche ajoutée' : 'Tâche mise à jour'); },
+    onDelete: isNew ? null : () => C.remove('tasks', t.id),
+  });
+}
+function eventForm(e = {}) {
+  openForm({
+    title: e.id ? 'Rendez-vous' : 'Nouveau rendez-vous', values: { date: ui.agSel, ...e }, focus: !e.id,
+    fields: [{ name: 'title', label: 'Titre', required: true }, { type: 'row', fields: [{ name: 'date', label: 'Date', type: 'date', required: true }, { name: 'location', label: 'Lieu' }] }, { type: 'row', fields: [{ name: 'time', label: 'Début', type: 'time' }, { name: 'end', label: 'Fin', type: 'time' }] }, { name: 'notes', label: 'Notes', type: 'textarea', rows: 2 }],
+    extra: e.id ? `<div class="btns"><a class="btn ghost sm" target="_blank" rel="noopener" href="${C.gcalLink(e)}">${icon('calendar', 16)} Ajouter à Google Agenda</a></div>` : '',
+    onSubmit: (d) => { C.upsert('events', { ...e, ...d }); toast('Rendez-vous enregistré'); },
+    onDelete: e.id ? () => C.remove('events', e.id) : null,
+  });
+}
+function visionForm(v = {}) {
+  openForm({
+    title: v.id ? 'Vision' : 'Nouvelle vision', values: { area: AREAS[0].id, ...v },
+    fields: [{ name: 'img', label: 'Image', type: 'image' }, { name: 'imgUrl', label: 'ou lien d’image (https://…)', type: 'url' }, { name: 'title', label: 'Vision', required: true, ph: 'Ex : Maison familiale à Abidjan' }, { name: 'area', label: 'Domaine de vie', type: 'select', options: areaOpts() }, { name: 'why', label: 'Pourquoi c’est important', type: 'textarea', rows: 2 }],
+    extra: v.id ? `<div class="btns"><button type="button" class="btn ghost sm" data-act="newGoal" data-vision="${v.id}">${icon('target', 16)} Lier un objectif</button></div>` : '',
+    onSubmit: async (d) => {
+      const file = d.img; delete d.img;
+      const obj = C.upsert('visions', { ...v, ...d });
+      if (file) { const id = 'img_' + obj.id; await blobSet(id, await resizeImage(file)); urlCache.delete(id); C.upsert('visions', { id: obj.id, imgId: id }); }
+      if (!d.imgUrl && !file && v.imgUrl) C.upsert('visions', { id: obj.id, imgUrl: '' });
+      toast('Vision enregistrée');
+    },
+    onDelete: v.id ? () => { if (v.imgId) blobDel(v.imgId); C.remove('visions', v.id); } : null,
+  });
+}
+function goalForm(g = {}) {
+  const now = ui.goalRef;
+  openForm({
+    title: g.id ? 'Objectif' : 'Nouvel objectif', values: { horizon: ui.goalH, area: AREAS[0].id, progress: 0, ...g },
+    fields: [
+      { name: 'title', label: 'Objectif', required: true, ph: 'Résultat mesurable' },
+      { type: 'row', fields: [{ name: 'horizon', label: 'Horizon', type: 'select', options: opt([['year', 'Année'], ['month', 'Mois'], ['week', 'Semaine']]) }, { name: 'area', label: 'Domaine', type: 'select', options: areaOpts() }] },
+      { type: 'row', fields: [{ name: 'current', label: 'Valeur actuelle', type: 'number' }, { name: 'target', label: 'Cible (optionnel)', type: 'number' }] },
+      { name: 'progress', label: 'Avancement manuel', type: 'range' },
+      { type: 'row', fields: [{ name: 'visionId', label: 'Vision liée', type: 'select', options: [{ v: '', l: '— Aucune —' }, ...S().visions.map((v) => ({ v: v.id, l: v.title }))] }, { name: 'due', label: 'Échéance', type: 'date' }] },
+    ],
+    onSubmit: (d) => { const period = g.id && g.horizon === d.horizon ? g.period : C.periodKey(d.horizon, now); C.upsert('goals', { ...g, ...d, period }); if (!g.id) C.addXP(5); toast('Objectif enregistré'); },
+    onDelete: g.id ? () => C.remove('goals', g.id) : null,
+  });
+}
+function projectForm(p = {}) {
+  openForm({
+    title: p.id ? 'Projet' : 'Nouveau projet', values: { status: 'todo', area: AREAS[0].id, ...p },
+    fields: [{ name: 'title', label: 'Nom du projet', required: true }, { type: 'row', fields: [{ name: 'status', label: 'Statut', type: 'select', options: opt([['todo', 'À réaliser'], ['doing', 'En cours'], ['done', 'Réalisé']]) }, { name: 'due', label: 'Échéance', type: 'date' }] }, { name: 'area', label: 'Domaine', type: 'select', options: areaOpts() }, { name: 'desc', label: 'Description / résultat attendu', type: 'textarea', rows: 2 }, { name: 'people', label: 'Personnes impliquées', type: 'chips', options: peopleOpts() }],
+    onSubmit: (d) => { if (d.status === 'done' && p.status !== 'done') { d.doneAt = ymd(); C.addXP(100); } C.upsert('projects', { ...p, ...d }); toast('Projet enregistré'); },
+    onDelete: p.id ? () => { C.remove('projects', p.id); location.hash = '#/projects'; } : null,
+  });
+}
+function personForm(p = {}) {
+  openForm({
+    title: p.id ? esc(p.name) : 'Nouvelle personne', values: { metAt: ymd(), ...p }, focus: !p.id,
+    fields: [{ type: 'row', fields: [{ name: 'name', label: 'Nom', required: true }, { name: 'company', label: 'Entreprise / rôle' }] }, { type: 'row', fields: [{ name: 'phone', label: 'Téléphone / WhatsApp', type: 'tel' }, { name: 'email', label: 'E-mail', type: 'email' }] }, { name: 'context', label: 'Contexte de la rencontre' }, { type: 'row', fields: [{ name: 'metAt', label: 'Rencontrée le', type: 'date' }, { name: 'nextFollow', label: 'Prochaine relance', type: 'date' }] }, { name: 'tags', label: 'Tags', ph: 'investisseur, client, mentor' }, { name: 'notes', label: 'Notes', type: 'textarea', rows: 2 }],
+    onSubmit: (d) => { C.upsert('people', { ...p, ...d }); if (!p.id) C.addXP(5); toast('Contact enregistré'); },
+    onDelete: p.id ? () => C.remove('people', p.id) : null,
+  });
+}
+function journalForm(j) {
+  openForm({
+    title: JTYPES[j.type]?.label || 'Entrée', values: j,
+    fields: [{ name: 'type', label: 'Type', type: 'select', options: Object.entries(JTYPES).map(([v, t]) => ({ v, l: t.label })) }, { name: 'date', label: 'Date', type: 'date' }, { name: 'text', label: 'Texte', type: 'textarea', rows: 6 }],
+    extra: `<div class="btns"><a class="btn ghost sm" target="_blank" rel="noopener" href="${C.waLink(j.text)}">${icon('wa', 16)} WhatsApp</a></div>`,
+    onSubmit: (d) => C.upsert('journal', { ...j, ...d }),
+    onDelete: () => { if (j.audioId) blobDel(j.audioId); C.remove('journal', j.id); },
+  });
+}
+function habitForm(h = {}) {
+  openForm({ title: h.id ? 'Habitude' : 'Nouvelle habitude', values: h, focus: !h.id, fields: [{ name: 'title', label: 'Habitude', required: true, ph: 'Ex : 30 min de sport' }], onSubmit: (d) => C.upsert('habits', { log: {}, ...h, ...d }), onDelete: h.id ? () => C.remove('habits', h.id) : null });
+}
+
+function captureSheet() {
+  const kinds = [['task', 'Tâche', 'check'], ['journal', 'Journal', 'book'], ['event', 'Rendez-vous', 'calendar'], ['person', 'Personne', 'users'], ['project', 'Projet', 'folder'], ['goal', 'Objectif', 'target'], ['vision', 'Vision', 'image'], ['habit', 'Habitude', 'repeat']];
+  openSheet('Capturer', `${quickAdd('qa3')}<p class="hint">Tape ou dicte : « Réunion investisseurs vendredi 15h !! »</p><div class="capture-grid">${kinds.map(([k, l, i]) => `<button class="cap" data-act="capKind" data-k="${k}">${icon(i, 22)}<span>${l}</span></button>`).join('')}</div><button class="btn ghost block" data-act="voiceNote">${icon('mic', 18)} Note vocale</button>`, { focus: true });
+}
+function moreSheet() {
+  openSheet('Menu', `<div class="capture-grid">${NAV.filter(([k]) => !['today', 'tasks', 'vision'].includes(k)).map(([k, l, i]) => `<a class="cap" href="#/${k}" data-act="closeSheet">${icon(i, 22)}<span>${l}</span></a>`).join('')}</div><div class="lvl card" style="margin-top:12px">${(() => { const L = C.levelInfo(); return `<div class="lvl-top"><span>Niveau ${L.level} · ${L.title}</span><b>${nf(L.xp)} XP</b></div>${bar(L.progress, 'gold')}`; })()}</div>`);
+}
+
+/* ================= Voix ================= */
+let rec = null;
+function stopDictation() { try { rec?.stop(); } catch {} rec = null; $$('.listening').forEach((b) => b.classList.remove('listening')); }
+function dictate(target, btn) {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) return toast('Dictée non supportée sur ce navigateur — utilise le micro du clavier.');
+  if (rec) return stopDictation();
+  rec = new SR(); rec.lang = 'fr-FR'; rec.interimResults = true; rec.continuous = true;
+  const base = target.value ? target.value.trimEnd() + ' ' : '';
+  rec.onresult = (e) => { let s = ''; for (const r of e.results) s += r[0].transcript; target.value = base + s; };
+  rec.onend = () => { btn?.classList.remove('listening'); rec = null; };
+  rec.onerror = () => toast('Micro indisponible (autorisation refusée ?)');
+  btn?.classList.add('listening'); rec.start();
+}
+let mediaRec = null;
+async function recordAudio(btn) {
+  if (mediaRec) { mediaRec.stop(); return; }
+  if (!navigator.mediaDevices?.getUserMedia) return toast('Enregistrement audio non supporté ici.');
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const chunks = [];
+    mediaRec = new MediaRecorder(stream);
+    mediaRec.ondataavailable = (e) => chunks.push(e.data);
+    mediaRec.onstop = async () => {
+      stream.getTracks().forEach((t) => t.stop());
+      const blob = new Blob(chunks, { type: mediaRec.mimeType || 'audio/webm' });
+      mediaRec = null;
+      const id = 'aud_' + uid();
+      await blobSet(id, blob);
+      const txt = $('#jtext')?.value.trim();
+      S().journal.unshift({ id: uid(), type: ui.jType, date: ymd(), text: txt || 'Mémo audio', audioId: id, created: new Date().toISOString() });
+      C.addXP(5); C.commit(); toast('Mémo audio enregistré');
+    };
+    mediaRec.start();
+    btn.classList.add('listening'); btn.innerHTML = `${icon('stop', 14)} Arrêter`;
+  } catch { toast('Micro refusé.'); mediaRec = null; }
+}
+
+/* ================= Médias ================= */
+const urlCache = new Map();
+async function blobURL(id) { if (!urlCache.has(id)) { const b = await blobGet(id); urlCache.set(id, b ? URL.createObjectURL(b) : ''); } return urlCache.get(id); }
+function hydrate(root) {
+  $$('[data-blob]', root).forEach(async (img) => { const u = await blobURL(img.dataset.blob); if (u) { img.src = u; img.hidden = false; } });
+  $$('[data-audio]', root).forEach(async (a) => { a.src = await blobURL(a.dataset.audio); });
+}
+function resizeImage(file, max = 1400) {
+  return new Promise((res) => {
+    const img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, max / Math.max(img.width, img.height));
+      const c = document.createElement('canvas'); c.width = img.width * k; c.height = img.height * k;
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      c.toBlob((b) => res(b || file), 'image/jpeg', 0.84);
+      URL.revokeObjectURL(img.src);
+    };
+    img.onerror = () => res(file);
+    img.src = URL.createObjectURL(file);
+  });
+}
+
+/* ================= Utilitaires UI ================= */
+let toastT;
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2600); }
+function download(name, content, type) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([content], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }
+const blobToDataURL = (b) => new Promise((r) => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(b); });
+async function copy(text) { try { await navigator.clipboard.writeText(text); toast('Copié'); } catch { toast('Copie impossible'); } }
+
+/* ================= Actions ================= */
+const A = {
+  closeSheet: () => closeSheet(),
+  go: (d) => (location.hash = d.href),
+  capture: () => captureSheet(),
+  more: () => moreSheet(),
+  seg: (d) => { const keep = $('#jtext')?.value; ui[d.k] = d.v; render(); if (keep && $('#jtext')) $('#jtext').value = keep; },
+  toggleTask: (d, el) => { const done = C.toggleTask(d.id); if (done) { el.closest('.task')?.classList.add('pop'); toast('Bravo ! +XP'); } },
+  editTask: (d) => taskForm(C.byId('tasks', d.id)),
+  newTask: (d) => taskForm({ due: d.due || (ui.taskTab === 'today' && route().name === 'tasks' ? ymd() : ''), projectId: d.project || '' }),
+  rescheduleLate: () => { S().tasks.forEach((t) => { if (!t.done && t.due && t.due < ymd()) t.due = ymd(); }); C.commit(); toast('Tâches reportées à aujourd’hui'); },
+  editEvent: (d) => eventForm(C.byId('events', d.id)),
+  newEvent: (d) => eventForm({ date: d.date || ymd() }),
+  newVision: () => visionForm(),
+  editVision: (d) => visionForm(C.byId('visions', d.id)),
+  newGoal: (d) => { closeSheet(); setTimeout(() => goalForm(d.vision ? { visionId: d.vision, horizon: 'year' } : {}), d.vision ? 240 : 0); },
+  editGoal: (d) => goalForm(C.byId('goals', d.id)),
+  goalNav: (d) => { const n = +d.d, r = ui.goalRef; ui.goalRef = ui.goalH === 'year' ? new Date(r.getFullYear() + n, 0, 1) : ui.goalH === 'month' ? addMonths(r, n) : addDays(r, 7 * n); render(); },
+  deriveGoals: () => {
+    const h = ui.goalH, parent = h === 'week' ? 'month' : 'year';
+    const ps = C.goalsOf(parent, C.periodKey(parent, ui.goalRef)).filter((g) => C.goalProgress(g) < 100);
+    if (!ps.length) return toast('Aucun objectif parent à décliner.');
+    ps.forEach((g) => S().goals.unshift({ id: uid(), title: g.title, area: g.area, visionId: g.visionId, horizon: h, period: C.periodKey(h, ui.goalRef), progress: 0, created: new Date().toISOString() }));
+    C.commit(); toast(`${ps.length} objectif(s) importé(s)`);
+  },
+  newProject: () => projectForm(),
+  editProject: (d) => projectForm(C.byId('projects', d.id)),
+  openProject: (d) => (location.hash = `#/project?id=${d.id}`),
+  projStatus: (d) => { const p = C.byId('projects', d.id); if (d.v === 'done' && p.status !== 'done') { p.doneAt = ymd(); C.addXP(100); toast('Projet réalisé ! +100 XP'); } p.status = d.v; C.commit(); },
+  newPerson: () => personForm(),
+  editPerson: (d) => personForm(C.byId('people', d.id)),
+  editJournal: (d) => journalForm(C.byId('journal', d.id)),
+  newHabit: () => habitForm(),
+  editHabit: (d) => habitForm(C.byId('habits', d.id)),
+  habit: (d) => { const h = C.byId('habits', d.id), k = d.d || ymd(); if (h.log[k]) { delete h.log[k]; C.addXP(-5); } else { h.log[k] = true; C.addXP(5); } C.commit(); },
+  checkin: (d) => { const k = ymd(); S().checkins[k] = { ...(S().checkins[k] || {}), [d.k]: +d.v }; C.commit(); },
+  agNav: (d) => { ui.agRef = addMonths(ui.agRef, +d.d); render(); },
+  agSel: (d) => { ui.agSel = d.v; render(); },
+  rNav: (d) => { const n = +d.d, r = ui.rRef; ui.rRef = ui.rKind === 'day' ? addDays(r, n) : ui.rKind === 'week' ? addDays(r, 7 * n) : ui.rKind === 'month' ? addMonths(r, n) : new Date(r.getFullYear() + n, 0, 1); render(); },
+  openArchive: (d) => { const r = S().reports.find((x) => x.id === d.id); openSheet(esc(r.title), `<pre class="report">${esc(r.text)}</pre><div class="btns"><a class="btn primary" target="_blank" rel="noopener" href="${C.waLink(r.text)}">${icon('wa', 18)} WhatsApp</a><button class="btn ghost" data-act="copyText" data-id="${r.id}">${icon('copy', 18)} Copier</button></div>`); },
+  copyText: (d) => copy(S().reports.find((x) => x.id === d.id).text),
+  sendReport: async (d) => {
+    const r = C.buildReport(d.k, route().name === 'reports' ? ui.rRef : new Date());
+    if (d.to === 'wa') window.open(C.waLink(r.text), '_blank', 'noopener');
+    else if (d.to === 'mail') location.href = `mailto:${S().profile.email}?subject=${encodeURIComponent('Horizon — ' + r.title)}&body=${encodeURIComponent(r.text.replace(/\*/g, ''))}`;
+    else if (d.to === 'copy') copy(r.text);
+    else if (d.to === 'hook') toast((await C.postWebhook('manual_report', { title: r.title, text: r.text })) ? 'Envoyé à l’automatisation' : 'Échec d’envoi');
+    else if (navigator.share) navigator.share({ title: r.title, text: r.text }).catch(() => {});
+    else copy(r.text);
+  },
+  capKind: (d) => { closeSheet(); setTimeout(() => ({ task: () => taskForm(), journal: () => (location.hash = '#/journal'), event: () => eventForm({ date: ymd() }), person: () => personForm(), project: () => projectForm(), goal: () => goalForm(), vision: () => visionForm(), habit: () => habitForm() })[d.k](), 240); },
+  dictate: (d, el) => { const t = d.target ? $('#' + d.target) : el.closest('form, .ta-wrap')?.querySelector('input[name=q], textarea, input'); if (t) dictate(t, el); },
+  recordAudio: (d, el) => recordAudio(el),
+  voiceNote: () => {
+    closeSheet();
+    setTimeout(() => {
+      openSheet('Note vocale', `<form class="form" data-voicenote><div class="ta-wrap"><textarea id="vn" name="text" rows="5" placeholder="Parle, je transcris…"></textarea></div><div class="chips wrap">${['note', 'idee', 'victoire', 'difficulte', 'doute', 'lecon'].map((k, i) => `<label class="chip"><input type="radio" name="type" value="${k}" ${i === 0 ? 'checked' : ''} hidden><span>${JTYPES[k].label}</span></label>`).join('')}</div><div class="form-actions"><button type="button" class="btn ghost" data-act="dictate" data-target="vn">${icon('mic', 18)} Dicter</button><span class="sp"></span><button class="btn primary">Enregistrer</button></div></form>`);
+      setTimeout(() => { const b = $('[data-target=vn]'); if (b) dictate($('#vn'), b); }, 300);
+    }, 240);
+  },
+  exportICS: () => { download('horizon-agenda.ics', C.buildICS(C.calendarItems()), 'text/calendar'); toast('Ouvre le fichier pour l’ajouter à ton calendrier'); },
+  enableNotif: async () => {
+    if (!('Notification' in window)) return toast('Notifications non supportées. Sur iPhone : installe l’app sur l’écran d’accueil.');
+    const p = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
+    if (p === 'granted') { C.notify('Horizon est connecté', 'Tu recevras tes rappels, brief du matin et résumé du soir.'); toast('Notifications actives'); }
+    render();
+  },
+  testHook: async () => toast((await C.postWebhook('test', { text: 'Test de connexion Horizon ✅' })) ? 'Requête envoyée — vérifie ton scénario' : 'Échec d’envoi'),
+  install: async () => { if (deferredInstall) { deferredInstall.prompt(); deferredInstall = null; } else toast(/iphone|ipad/i.test(navigator.userAgent) ? 'Safari → Partager → « Sur l’écran d’accueil »' : 'Menu du navigateur → « Installer l’application »'); },
+  backup: async () => {
+    const blobs = {};
+    for (const k of await blobKeys()) { const b = await blobGet(k); if (b) blobs[k] = await blobToDataURL(b); }
+    download(`horizon-sauvegarde-${ymd()}.json`, JSON.stringify({ state: S(), blobs }), 'application/json');
+  },
+  loadDemo: () => { if (S().tasks.length && !confirm('Ajouter les données d’exemple à tes données actuelles ?')) return; const d = C.seedDemo(); for (const k of ['visions', 'goals', 'projects', 'people', 'tasks', 'events', 'journal', 'habits']) S()[k] = [...d[k], ...S()[k]]; S().xp += d.xp; S().onboarded = true; C.commit(); location.hash = '#/today'; toast('Exemple chargé'); },
+  reset: () => { if (confirm('Effacer TOUTES les données de cet appareil ?') && confirm('Vraiment ? Cette action est irréversible.')) { C.replaceState({}); location.hash = '#/today'; setTimeout(onboarding, 200); } },
+};
+const CHANGES = {
+  previewImg: (el) => { const f = el.files[0]; const img = el.closest('.field').querySelector('.preview'); if (f) { img.src = URL.createObjectURL(f); img.hidden = false; } },
+  importICS: async (el) => { const f = el.files[0]; if (!f) return; const evs = C.parseICS(await f.text()); evs.forEach((e) => S().events.unshift({ id: uid(), created: new Date().toISOString(), ...e })); C.commit(); toast(`${evs.length} rendez-vous importé(s)`); },
+  restore: async (el) => {
+    const f = el.files[0]; if (!f) return;
+    try {
+      const data = JSON.parse(await f.text());
+      if (!data.state) throw 0;
+      if (!confirm('Remplacer les données actuelles par cette sauvegarde ?')) return;
+      for (const [k, v] of Object.entries(data.blobs || {})) await blobSet(k, await (await fetch(v)).blob());
+      urlCache.clear(); C.replaceState(data.state); toast('Sauvegarde restaurée');
+    } catch { toast('Fichier de sauvegarde invalide'); }
+  },
+};
+
+/* ================= Formulaires inline ================= */
+function onSubmit(e) {
+  const f = e.target;
+  if (f.matches('[data-quick]')) {
+    e.preventDefault();
+    const v = f.q.value.trim(); if (!v) return;
+    const p = C.parseQuick(v);
+    if (!p.title) return;
+    if (!p.due && route().name === 'today') p.due = ymd();
+    C.upsert('tasks', { ...p, done: false, remind: true });
+    f.q.value = '';
+    toast(`Ajoutée${p.due ? ' · ' + relDay(p.due) : ''}${p.time ? ' ' + p.time : ''}`);
+    if (f.closest('.sheet')) closeSheet();
+  } else if (f.matches('[data-journal]')) {
+    e.preventDefault();
+    const t = f.text.value.trim(); if (!t) return;
+    S().journal.unshift({ id: uid(), type: ui.jType, date: ymd(), text: t, created: new Date().toISOString() });
+    C.addXP(5); stopDictation(); C.commit(); toast(`${JTYPES[ui.jType].label} enregistrée`);
+  } else if (f.matches('[data-voicenote]')) {
+    e.preventDefault(); stopDictation();
+    const t = f.text.value.trim(); if (!t) return closeSheet();
+    S().journal.unshift({ id: uid(), type: f.querySelector('[name=type]:checked').value, date: ymd(), text: t, created: new Date().toISOString() });
+    C.addXP(5); C.commit(); closeSheet(); toast('Note enregistrée');
+  } else if (f.matches('[data-settings]')) {
+    e.preventDefault();
+    const fd = new FormData(f), P = S().profile;
+    for (const k of ['name', 'word', 'yearTheme', 'whatsapp', 'email', 'webhook']) P[k] = (fd.get(k) || '').trim();
+    for (const k of ['morningHour', 'summaryHour', 'remindLead']) P[k] = +fd.get(k);
+    P.autoWebhook = fd.get('autoWebhook') === 'on';
+    P.theme = fd.get('theme') || 'auto';
+    applyTheme(); C.commit(); toast('Réglages enregistrés');
+  } else if (f.matches('[data-review]')) {
+    e.preventDefault();
+    const k = f.dataset.review, key = f.dataset.key, fd = Object.fromEntries(new FormData(f));
+    const first = !S().reviews[key];
+    S().reviews[key] = { ...fd, rating: +fd.rating, at: new Date().toISOString() };
+    const lines = (s) => (s || '').split('\n').map((x) => x.trim()).filter(Boolean);
+    const add = (type, txt) => lines(txt).forEach((t) => S().journal.unshift({ id: uid(), type, date: ymd(), text: t, created: new Date().toISOString() }));
+    if (first) {
+      add('victoire', fd.wins); add('erreur', fd.mistakes); add('difficulte', fd.hard); add('doute', fd.doubts); add('lecon', fd.lessons);
+      if (k === 'week') { const mon = ymd(addDays(startOfWeek(new Date()), new Date().getDay() === 1 ? 0 : 7)); lines(fd.next).forEach((t) => S().tasks.unshift({ id: uid(), title: t, due: mon, priority: 2, recur: 'none', done: false, created: new Date().toISOString() })); }
+      else { const nm = C.periodKey('month', addMonths(parseYmd(key + '-01'), 1)); lines(fd.next).forEach((t) => S().goals.unshift({ id: uid(), title: t, horizon: 'month', period: nm, area: AREAS[0].id, progress: 0, created: new Date().toISOString() })); }
+      C.addXP(50);
+    }
+    if (S().meta.pendingReview) delete S().meta.pendingReview[k];
+    C.commit(); toast('Revue enregistrée · +50 XP'); location.hash = '#/today';
+  }
+}
+
+/* ================= Thème, PWA, onboarding ================= */
+function applyTheme() { document.documentElement.dataset.theme = S().profile.theme; }
+let deferredInstall = null;
+window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredInstall = e; });
+
+function onboarding() {
+  openSheet('Bienvenue sur Horizon', `<div class="onb"><p>Ton système de vie : <b>vision board, objectifs, tâches, agenda, journal, réseau et rapports automatiques</b> — sur téléphone et ordinateur.</p>
+  <form class="form" id="onbForm"><div class="row2"><div class="field"><label class="fl">Ton prénom</label><input name="name" required></div><div class="field"><label class="fl">Mot de l’année</label><input name="word" placeholder="Discipline"></div></div>
+  <div class="field"><label class="fl">Ton numéro WhatsApp (pour les rapports)</label><input name="whatsapp" type="tel" placeholder="+225 07 00 00 00 00"></div>
+  <label class="switch"><input type="checkbox" name="demo" checked><span></span> Démarrer avec un exemple (modifiable)</label>
+  <div class="form-actions"><span class="sp"></span><button class="btn primary">Commencer</button></div></form></div>`);
+  $('#onbForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    Object.assign(S().profile, { name: fd.get('name').trim(), word: fd.get('word').trim(), whatsapp: fd.get('whatsapp').trim() });
+    if (fd.get('demo')) { const d = C.seedDemo(); Object.assign(S(), d); }
+    S().onboarded = true; C.commit(); closeSheet();
+    if ('Notification' in window && Notification.permission === 'default') setTimeout(() => A.enableNotif(), 500);
+  };
+}
+
+/* ================= Initialisation ================= */
+async function init() {
+  await C.load();
+  applyTheme();
+  shell();
+  C.onChange(() => { render(); sideLevel(); });
+  C.onLevelUp((l) => { toast(`Niveau ${l} atteint !`); C.notify(`Niveau ${l} atteint`, 'Continue sur cette lancée.'); });
+  document.addEventListener('click', (e) => {
+    const stop = e.target.closest('[data-stop]');
+    if (stop) return;
+    const a = e.target.closest('[data-act]');
+    if (!a || a.disabled) return;
+    const fn = A[a.dataset.act];
+    if (fn) { if (a.tagName === 'BUTTON' || !a.getAttribute('href')) e.preventDefault(); fn(a.dataset, a, e); }
+  });
+  document.addEventListener('change', (e) => { const c = e.target.dataset?.change; if (c) CHANGES[c](e.target); });
+  document.addEventListener('input', (e) => { const k = e.target.dataset?.input; if (k) { ui[k] = e.target.value; render(); } });
+  document.addEventListener('submit', onSubmit);
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closeSheet();
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); captureSheet(); }
+  });
+  window.addEventListener('hashchange', () => { closeSheet(); render(); });
+  render(); sideLevel();
+  if (!S().onboarded) onboarding();
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+  const tick = () => C.runAutomations({ toast });
+  tick(); setInterval(tick, 60_000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { tick(); render(); } });
+  const sp = new URLSearchParams(location.search);
+  if (sp.get('a') === 'capture') captureSheet();
+  if (sp.get('a') === 'voice') A.voiceNote();
+}
+init();
