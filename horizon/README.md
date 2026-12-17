@@ -35,7 +35,7 @@ cd horizon && python3 -m http.server 8080
 ```
 
 ## Déployer (gratuit) et installer sur le téléphone
-1. Production : **Vercel** (projet `horizon`). Alternative : tout hébergeur statique HTTPS (Netlify, Cloudflare Pages).
+1. Production : **Vercel** (projet `horizon`, dossier racine `horizon/`), relié au dépôt GitHub : chaque `git push` sur la branche de production déploie automatiquement https://horizon-vision-board.vercel.app (≈ 15 s). `.vercelignore` exclut le code serveur.
 2. **Android / Chrome / Edge** : menu → « Installer l'application ».
 3. **iPhone** : Safari → Partager → « Sur l'écran d'accueil » (requis pour les notifications sur iOS ≥ 16.4).
 4. Réglages → Synchronisation → Activer, puis Notifications → Activer.
