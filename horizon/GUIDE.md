@@ -205,14 +205,59 @@ Une fois la synchronisation active et ton numéro renseigné dans **Réglages �
 | `fait 2` | coche la tâche n°2 de la liste |
 | `idée …`, `victoire …`, `erreur …`, `doute …`, `leçon …`, `question …`, `gratitude …` | ajoute une entrée au journal |
 | `résumé` | renvoie le résumé du jour |
+| **n'importe quelle question** (ou `jarvis …`) | **Jarvis** répond et peut agir : « décale mon RDV banque à vendredi 15h », « qu'est-ce que je dois prioriser ? » |
 | `aide` | rappelle les commandes |
 
-Chaque soir à l'heure du résumé, le bot t'envoie aussi ton **résumé quotidien**. Tout apparaît en temps réel sur tes appareils.
+Chaque soir à l'heure du résumé, le bot t'envoie aussi ton **résumé quotidien**. Tout apparaît en temps réel sur tes appareils, et la conversation Jarvis est la même dans l'app et sur WhatsApp.
 
-### Niveau 1 — en un clic (aucune configuration)
+### Mise en service du bot — processus complet (une seule fois, ~30 min)
+
+**Étape 1 — Créer l'app Meta**
+1. Va sur **developers.facebook.com** → *Mes apps* → **Créer une app**.
+2. Cas d'usage : **« Se connecter avec les clients via WhatsApp »** (type *Business*). Rattache-la à ton portefeuille Meta Business (ex. APEX AFRICA) ou crée-le.
+3. Dans l'app : **WhatsApp → Configuration de l'API**. Meta fournit un **numéro de test gratuit**. Note l'**ID du numéro de téléphone** (*Phone number ID*).
+4. Dans **« À »**, ajoute **ton numéro personnel** et valide-le avec le code reçu (le numéro de test ne peut écrire qu'à 5 numéros vérifiés).
+
+**Étape 2 — Créer un jeton permanent** (le jeton affiché sur la page expire en 24 h)
+1. **business.facebook.com** → *Paramètres* → *Utilisateurs* → **Utilisateurs système** → *Ajouter* (rôle **Admin**).
+2. *Attribuer des éléments* : ton **app** (contrôle total) et ton **compte WhatsApp Business**.
+3. **Générer un jeton** → app Horizon → expiration **Jamais** → autorisations `whatsapp_business_messaging` et `whatsapp_business_management`. Copie-le.
+4. Dans l'app Meta : *Paramètres de l'app → Général* → copie la **Clé secrète** (*App secret*).
+
+**Étape 3 — Enregistrer les secrets dans Supabase**
+Supabase → projet **apex-agences** → **Edge Functions → Secrets** → *Add new secret* :
+
+| Nom | Valeur |
+|---|---|
+| `WA_TOKEN` | le jeton permanent (étape 2.3) |
+| `WA_PHONE_ID` | l'ID du numéro (étape 1.3) |
+| `WA_VERIFY_TOKEN` | un mot de passe que tu inventes (ex. `horizon-2027-xyz`) |
+| `WA_APP_SECRET` | la clé secrète de l'app (étape 2.4) — recommandé |
+
+**Étape 4 — Brancher le webhook**
+1. App Meta → **WhatsApp → Configuration** → *Webhook* → **Modifier**.
+2. URL de rappel : `https://sksggynzyufwuzktqqww.supabase.co/functions/v1/horizon-whatsapp`
+3. Jeton de vérification : **le même** que `WA_VERIFY_TOKEN` → **Vérifier et enregistrer** (doit passer au vert).
+4. *Champs du webhook* → **messages** → **S'abonner**.
+
+**Étape 5 — Lier ton numéro à Horizon**
+1. Dans Horizon : **Réglages → Synchronisation** active.
+2. **Réglages → Profil → Numéro WhatsApp** au format international (ex. `+225 07 00 00 00 00`) → **Enregistrer**.
+
+**Étape 6 — Tester**
+Depuis ton WhatsApp, écris `aide` au numéro de test → la liste des commandes arrive. Puis `ajoute Tester Horizon demain 9h` → la tâche apparaît dans l'app en ~2 s. Puis pose une question à Jarvis.
+
+**Étape 7 — Passer en production (optionnel)**
+- *WhatsApp → Numéros de téléphone* → **ajouter ton vrai numéro business** (un numéro non utilisé dans l'app WhatsApp, ou migré), nom d'affichage soumis à validation Meta.
+- Ajoute un **moyen de paiement** dans le Business Manager et une **URL de politique de confidentialité**, puis passe l'app en mode **Live**.
+- Remplace `WA_PHONE_ID` par l'ID du nouveau numéro.
+
+> **Règle des 24 h (Meta)** : le bot peut répondre librement pendant 24 h après ton dernier message. Le résumé du soir envoyé spontanément passe seulement si tu as écrit au bot dans les dernières 24 h (sinon Meta exige un modèle de message approuvé, payant). Astuce : écris `tâches` chaque matin, la fenêtre reste ouverte.
+
+### Sans bot — envoi en un clic (aucune configuration)
 Renseigne ton numéro dans Réglages (format international, ex. `+225 07 00 00 00 00`). Le bouton **WhatsApp** ouvre la conversation avec le rapport déjà rédigé : il ne reste qu'à appuyer sur Envoyer. Tu peux aussi l'envoyer à un associé, un mentor ou un groupe.
 
-### Niveau 2 — 100 % automatique (webhook)
+### Sans bot — automatisation par webhook (Make, n8n)
 1. Crée un scénario sur **Make** ou **n8n** commençant par un module **Webhook**. Copie l'URL fournie.
 2. Colle-la dans **Réglages → Webhook**, active « Envoyer automatiquement le résumé quotidien », puis **Tester**.
 3. Ajoute les modules de sortie :
@@ -231,16 +276,18 @@ Renseigne ton numéro dans Réglages (format international, ex. `+225 07 00 00 0
 - **Mémo audio** : dans le Journal, enregistre ta voix telle quelle.
 - Si la dictée n'est pas proposée par ton navigateur, utilise le micro de ton clavier.
 
-## 11. Analyse IA du journal
+## 11. Jarvis — ton assistant IA
 
-**Journal → Analyse IA** ou **Rapports → Analyse IA** (7 jours, 30 jours ou 3 mois). Un coach IA lit ton journal, tes objectifs, tes tâches en retard et tes check-ins d'humeur, puis te rend :
-- une synthèse en 3 phrases ;
-- les **erreurs et échecs qui reviennent** et leurs causes probables ;
-- les **doutes et questions en suspens**, avec une manière de les trancher ;
-- tes forces à capitaliser, les corrélations énergie/humeur, les écarts avec tes objectifs ;
-- **5 recommandations concrètes** pour les 7 prochains jours et une question à te poser.
+Jarvis est l'IA d'**APEX IA (ANANSE)** branchée sur Horizon. Il voit ton planning, tes tâches en retard, tes objectifs, tes projets, tes relances et ton journal des 14 derniers jours.
 
-Tu peux l'enregistrer dans le journal (filtre « Analyses IA »), la copier ou l'envoyer sur WhatsApp. Plus ton journal est régulier et précis, plus l'analyse est pertinente. Limite : 10 analyses par jour. Nécessite la synchronisation.
+**Où ?** Menu **Jarvis** dans l'app, ou directement sur **WhatsApp** (même conversation).
+
+**Ce qu'il fait :**
+- **Conseille** : « Que dois-je prioriser aujourd'hui ? », « Planifie ma semaine », « Qui dois-je relancer ? »
+- **Agit** : « Ajoute appeler le banquier demain 10h !! », « Marque le pitch deck comme fait », « Décale la réunion fournisseur à lundi », « Note une leçon : … », « Ajoute un RDV avec Awa vendredi 15h au bureau ». Chaque action est confirmée par une ligne ✓.
+- **Analyse ton journal** (Journal ou Rapports → *Analyse du journal*, 7 jours / 30 jours / 3 mois) : erreurs qui reviennent, doutes en suspens, énergie, écarts avec tes objectifs, 5 recommandations concrètes. Enregistrable dans le journal (filtre « Analyses IA »).
+
+Limites : 100 messages et 10 analyses par jour. Nécessite la synchronisation.
 
 ## 12. Modèles
 
@@ -271,7 +318,7 @@ Toute modification apparaît sur les autres appareils en **2 à 3 secondes**. Ho
 
 **Le bot WhatsApp ne me répond pas.** Vérifie que ton numéro dans Réglages correspond exactement au numéro qui écrit (indicatif inclus) et que la synchronisation est active, puis ré-enregistre les Réglages.
 
-**L'analyse IA affiche « non configurée ».** Le service IA du serveur n'est pas encore activé par l'administrateur (clé API à ajouter côté serveur).
+**Jarvis répond « pas encore connecté ».** Le secret `ANANSE_TOKEN` n'est pas encore enregistré dans Supabase (voir README, section Backend).
 
 **Comment repartir de zéro ?** Réglages → Tout effacer (double confirmation).
 

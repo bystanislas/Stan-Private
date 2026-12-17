@@ -3,4 +3,5 @@
 set -euo pipefail
 cd "$(dirname "$0")/../supabase/functions"
 for f in horizon-cron horizon-whatsapp horizon-ai; do cp _shared/horizon.ts "$f/shared.ts"; done
+for f in horizon-whatsapp horizon-ai; do cp _shared/jarvis.ts "$f/jarvis.ts"; done
 echo "shared.ts synchronisé"

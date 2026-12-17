@@ -11,10 +11,10 @@ const ui = { taskTab: 'today', goalH: 'month', goalRef: new Date(), projTab: 'do
 
 /* ================= Rendu & routage ================= */
 const NAV = [
-  ['today', "Aujourd'hui", 'home'], ['tasks', 'Tâches', 'check'], ['agenda', 'Agenda', 'calendar'],
+  ['today', "Aujourd'hui", 'home'], ['jarvis', 'Jarvis', 'sparkles'], ['tasks', 'Tâches', 'check'], ['agenda', 'Agenda', 'calendar'],
   ['vision', 'Vision board', 'image'], ['goals', 'Objectifs', 'target'], ['projects', 'Projets', 'folder'],
   ['journal', 'Journal', 'book'], ['people', 'Personnes', 'users'], ['habits', 'Habitudes', 'repeat'],
-  ['reports', 'Rapports', 'chart'], ['templates', 'Modèles', 'sparkles'], ['guide', "Mode d'emploi", 'help'], ['settings', 'Réglages', 'settings'],
+  ['reports', 'Rapports', 'chart'], ['templates', 'Modèles', 'layers'], ['guide', "Mode d'emploi", 'help'], ['settings', 'Réglages', 'settings'],
 ];
 function route() { const [n, q] = location.hash.replace(/^#\/?/, '').split('?'); return { name: n || 'today', params: Object.fromEntries(new URLSearchParams(q || '')) }; }
 let lastRoute = '';
@@ -367,10 +367,10 @@ function syncCard() {
     <div class="field"><label class="fl">Clé secrète de ton espace</label><div class="keybox"><code>${esc(Sync.key())}</code><button class="icon-btn" data-act="syncCopy" aria-label="Copier">${icon('copy', 16)}</button></div><small class="muted">Garde-la privée : elle donne accès à toutes tes données. Sur ton autre appareil : Réglages → « J’ai déjà une clé », ou ouvre le lien d’appairage.</small></div>
     <div class="btns"><button class="btn ghost" data-act="syncLink">${icon('copy', 18)} Copier le lien d’appairage</button><a class="btn ghost" target="_blank" rel="noopener" href="${C.waLink('Lien d’appairage Horizon (privé) : ' + Sync.pairLink())}">${icon('wa', 18)} M’envoyer le lien</a><button class="btn ghost danger" data-act="syncOff">Désactiver ici</button></div>
     <h3 class="gh" style="margin-top:14px">Bot WhatsApp</h3>
-    <p class="muted small">Numéro associé : <b>${esc(S().profile.whatsapp || 'aucun — renseigne-le dans Profil')}</b>. Écris au numéro du bot : <code>ajoute Appeler Awa demain 10h</code>, <code>tâches</code>, <code>fait 2</code>, <code>idée …</code>, <code>résumé</code>, <code>aide</code>.</p></section>`;
+    <p class="muted small">Numéro associé : <b>${esc(S().profile.whatsapp || 'aucun — renseigne-le dans Profil')}</b>. Écris au numéro du bot : <code>ajoute Appeler Awa demain 10h</code>, <code>tâches</code>, <code>fait 2</code>, <code>idée …</code>, <code>résumé</code> — ou pose simplement ta question : <b>Jarvis</b> répond et agit.</p></section>`;
 }
 function aiCard() {
-  return `<section class="card ai-card"><div class="card-h"><h2>${icon('sparkles', 18)} Analyse IA du journal</h2></div>
+  return `<section class="card ai-card"><div class="card-h"><h2>${icon('sparkles', 18)} Analyse du journal par Jarvis</h2></div>
     <p class="muted small">Erreurs qui reviennent, doutes en suspens, énergie, écarts avec tes objectifs et 5 recommandations concrètes pour la semaine.</p>
     <div class="btns">${[[7, '7 jours'], [30, '30 jours'], [90, '3 mois']].map(([d, l], i) => `<button class="btn ${i === 1 ? 'primary' : 'ghost'} sm" data-act="aiAnalyze" data-days="${d}">${l}</button>`).join('')}</div></section>`;
 }
@@ -378,6 +378,35 @@ function aiCard() {
 VIEWS.templates = () => `${head('Modèles', 'Plans prêts à l’emploi : visions, objectifs, projets, tâches et habitudes, datés à partir d’aujourd’hui.')}
   <div class="tpl-grid">${TEMPLATES.map((t) => `<article class="card tpl" style="--c:${t.color}" data-act="tplPreview" data-id="${t.id}"><div class="tpl-ic">${icon(t.icon, 20)}</div><h3>${esc(t.name)}</h3><p class="muted small">${esc(t.desc)}</p><div class="meta">${[['visions', 'visions'], ['goals', 'objectifs'], ['projects', 'projets'], ['tasks', 'tâches'], ['habits', 'habitudes']].filter(([k]) => t.counts[k]).map(([k, l]) => `<span>${t.counts[k]} ${l}</span>`).join('')}</div></article>`).join('')}</div>
   <section class="card"><p class="muted small">Un modèle <b>s’ajoute</b> à tes données (rien n’est effacé). Tu peux en combiner plusieurs, puis modifier ou supprimer chaque élément.</p></section>`;
+
+const JV_SUGG = ['Que dois-je prioriser aujourd’hui ?', 'Planifie ma semaine', 'Fais le point sur mes objectifs du mois', 'Quelles erreurs reviennent dans mon journal ?', 'Ajoute : appeler le banquier demain 10h !!', 'Qui dois-je relancer cette semaine ?'];
+VIEWS.jarvis = () => {
+  const msgs = (S().jarvis || []).slice(-40);
+  const pend = ui.jvPending;
+  const bubble = (m) => `<div class="jv-msg ${m.role === 'user' ? 'me' : 'ai'}">${m.role === 'user' ? `<p>${esc(m.text).replace(/\n/g, '<br>')}</p>` : `<div class="md">${md(m.text)}</div>`}<small>${m.via === 'whatsapp' ? 'WhatsApp · ' : ''}${new Date(m.at).toLocaleString('fr-FR', { weekday: 'short', hour: '2-digit', minute: '2-digit' })}</small></div>`;
+  return `${head('Jarvis', 'Ton assistant d’exécution (APEX IA) : il connaît ton planning, tes objectifs et ton journal, et peut agir.')}
+  ${Sync.enabled() ? '' : `<section class="card"><p>Jarvis fonctionne avec la synchronisation en ligne.</p><div class="btns"><a class="btn primary" href="#/settings">Activer la synchronisation</a></div></section>`}
+  <section class="card jv-thread" id="jvThread">
+    ${msgs.length || pend ? msgs.map(bubble).join('') : `<div class="jv-empty">${icon('sparkles', 28)}<b>Bonjour${S().profile.name ? ' ' + esc(S().profile.name) : ''}, je suis Jarvis.</b><p class="muted">Demande-moi de prioriser, planifier, analyser ou d’ajouter des tâches. Je suis aussi sur WhatsApp.</p></div>`}
+    ${pend ? `<div class="jv-msg me"><p>${esc(pend)}</p></div><div class="jv-msg ai typing"><span></span><span></span><span></span></div>` : ''}
+  </section>
+  <div class="chips scroll">${JV_SUGG.map((q) => `<button class="chip" data-act="jvAsk" data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div>
+  <form class="card jv-composer" data-jarvis><div class="ta-wrap"><textarea id="jvIn" name="q" rows="2" placeholder="Écris ou dicte à Jarvis…" ${pend ? 'disabled' : ''}></textarea><button type="button" class="mic" data-act="dictate" data-target="jvIn">${icon('mic', 16)}</button></div><div class="btns"><span class="sp"></span><button class="btn primary" ${pend ? 'disabled' : ''}>${icon('send', 16)} Envoyer</button></div></form>`;
+};
+async function jarvisSend(q) {
+  q = (q || '').trim(); if (!q || ui.jvPending) return;
+  if (!Sync.enabled()) { toast('Active la synchronisation pour parler à Jarvis'); location.hash = '#/settings'; return; }
+  ui.jvPending = q; render(); scrollJv();
+  try {
+    const r = await Sync.jarvis(q, uid());
+    const list = (S().jarvis ||= []);
+    for (const m of r.added || []) if (!list.some((x) => x.id === m.id)) list.push(m);
+    S().jarvis = list.slice(-60);
+    ui.jvPending = null; C.commit();
+  } catch (e) { ui.jvPending = null; render(); toast(e.message); }
+  scrollJv();
+}
+function scrollJv() { setTimeout(() => { const t = $('#jvThread'); if (t) t.scrollTop = t.scrollHeight; window.scrollTo(0, document.body.scrollHeight); }, 30); }
 
 let guideHtml = null;
 VIEWS.guide = () => {
@@ -405,7 +434,7 @@ function applyTemplate(id) {
 let lastAI = null;
 function showAI(res) {
   lastAI = res;
-  openSheet('Analyse IA', `<p class="muted small">Période : ${fDay(res.from)} → ${fDay(res.to)}</p><div class="md">${md(res.text)}</div>
+  openSheet('Analyse de Jarvis', `<p class="muted small">Période : ${fDay(res.from)} → ${fDay(res.to)}</p><div class="md">${md(res.text)}</div>
     <div class="form-actions"><button class="btn ghost" data-act="aiCopy">${icon('copy', 18)} Copier</button><a class="btn ghost" target="_blank" rel="noopener" href="${C.waLink(res.text.slice(0, 3500))}">${icon('wa', 18)} WhatsApp</a><span class="sp"></span><button class="btn primary" data-act="aiSave">Enregistrer dans le journal</button></div>`, { wide: true });
 }
 async function askKey() {
@@ -710,10 +739,11 @@ const A = {
   syncLink: () => copy(Sync.pairLink()),
   syncOff: async () => { if (!confirm('Désactiver la synchronisation sur cet appareil ? Les données locales sont conservées.')) return; await Sync.disable(); render(); },
   aiAnalyze: async (d, el) => {
-    if (!Sync.enabled()) { toast('Active la synchronisation (Réglages) pour l’analyse IA'); location.hash = '#/settings'; return; }
+    if (!Sync.enabled()) { toast('Active la synchronisation (Réglages) pour utiliser Jarvis'); location.hash = '#/settings'; return; }
     const lbl = el.innerHTML; el.disabled = true; el.innerHTML = 'Analyse en cours…';
     try { showAI(await Sync.analyze(+d.days || 30)); } catch (e) { toast(e.message); } finally { el.disabled = false; el.innerHTML = lbl; }
   },
+  jvAsk: (d) => jarvisSend(d.q),
   aiCopy: () => lastAI && copy(lastAI.text),
   aiSave: () => { if (!lastAI) return; S().journal.unshift({ id: uid(), type: 'ia', date: ymd(), text: lastAI.text, created: new Date().toISOString() }); C.commit(); closeSheet(); toast('Analyse enregistrée dans le journal'); },
   tplPreview: (d) => tplPreview(TEMPLATES.find((t) => t.id === d.id)),
@@ -754,6 +784,9 @@ function onSubmit(e) {
     const t = f.text.value.trim(); if (!t) return;
     S().journal.unshift({ id: uid(), type: ui.jType, date: ymd(), text: t, created: new Date().toISOString() });
     C.addXP(5); stopDictation(); C.commit(); toast(`${JTYPES[ui.jType].label} enregistrée`);
+  } else if (f.matches('[data-jarvis]')) {
+    e.preventDefault(); stopDictation();
+    const q = f.q.value; f.q.value = ''; jarvisSend(q);
   } else if (f.matches('[data-voicenote]')) {
     e.preventDefault(); stopDictation();
     const t = f.text.value.trim(); if (!t) return closeSheet();

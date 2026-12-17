@@ -1,9 +1,9 @@
-// Analyse IA du journal : erreurs récurrentes, doutes, schémas, recommandations.
-// Authentification par clé de synchronisation (aucune donnée sans clé valide). Limite : 10 analyses / jour / espace.
-import Anthropic from "npm:@anthropic-ai/sdk@1.22.0";
-import { cors, json, spaceByKey, localNow, once, addDaysStr, type State } from "./shared.ts";
+// Jarvis (moteur ANANSE / APEX IA) : conversation (mode "chat") et analyse du journal (mode "analyze").
+// Authentification par clé de synchronisation. Quotas : 100 messages et 10 analyses par jour et par espace.
+import { cors, json, spaceByKey, localNow, addDaysStr, type State } from "./shared.ts";
+import { ask, complete, engine, quota } from "./jarvis.ts";
 
-const SYSTEM = `Tu es un coach exécutif senior et bienveillant mais exigeant. Tu analyses le journal de bord personnel d'un entrepreneur (victoires, erreurs, échecs, difficultés, doutes, questions, leçons, idées), ses objectifs, ses tâches et ses check-ins d'humeur/énergie.
+const SYSTEM = `Tu es Jarvis, coach exécutif senior et bienveillant mais exigeant. Tu analyses le journal de bord personnel d'un entrepreneur (victoires, erreurs, échecs, difficultés, doutes, questions, leçons, idées), ses objectifs, ses tâches et ses check-ins d'humeur/énergie.
 Réponds en français, en Markdown sobre (titres ##, listes), sans flatterie ni généralités. Appuie chaque constat sur des éléments précis du journal (cite brièvement). Si les données sont maigres, dis-le et donne quand même 3 actions utiles.
 Structure obligatoire :
 ## Synthèse (3 phrases max)
@@ -18,15 +18,21 @@ Structure obligatoire :
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ error: "method" }, 405);
-  const { key, days = 30 } = await req.json().catch(() => ({}));
+  const { key, days = 30, mode = "analyze", message, id } = await req.json().catch(() => ({}));
   const sp = await spaceByKey(key);
   if (!sp) return json({ error: "Clé de synchronisation invalide ou espace introuvable." }, 401);
-  if (!Deno.env.get("ANTHROPIC_API_KEY")) return json({ error: "Analyse IA non configurée : ajoute le secret ANTHROPIC_API_KEY dans Supabase → Edge Functions → Secrets." }, 503);
-
+  if (!engine()) return json({ error: "Jarvis n’est pas encore connecté : ajoute le secret ANANSE_TOKEN dans Supabase → Edge Functions → Secrets." }, 503);
   const now = localNow(sp.tz);
-  let allowed = false;
-  for (let i = 1; i <= 10 && !allowed; i++) allowed = await once(sp.id, `ai:${now.date}:${i}`);
-  if (!allowed) return json({ error: "Limite de 10 analyses par jour atteinte. Réessaie demain." }, 429);
+
+  if (mode === "chat") {
+    const q = String(message || "").trim().slice(0, 4000);
+    if (!q) return json({ error: "Message vide." }, 400);
+    if (!(await quota(sp.id, `jv:${now.date}:`, 100))) return json({ error: "Limite de 100 messages par jour atteinte." }, 429);
+    try { return json(await ask(sp, q, "app", typeof id === "string" ? id.slice(0, 40) : undefined)); }
+    catch (e) { console.error("jarvis", String(e)); return json({ error: String((e as Error).message || e) }, 502); }
+  }
+
+  if (!(await quota(sp.id, `ai:${now.date}:`, 10))) return json({ error: "Limite de 10 analyses par jour atteinte. Réessaie demain." }, 429);
 
   const s: State = sp.state || {};
   const from = addDaysStr(now.date, -Math.min(180, Math.max(7, +days)));
@@ -61,26 +67,10 @@ ${checkins || "(aucun)"}
 </checkins>`;
 
   try {
-    const client = new Anthropic();
-    const msg = await client.beta.messages.create({
-      model: "claude-opus-5-5",
-      max_tokens: 16000,
-      output_config: { effort: "medium" },
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
-      system: SYSTEM,
-      messages: [{ role: "user", content: prompt }],
-      // deno-lint-ignore no-explicit-any
-    } as any);
-    if (msg.stop_reason === "refusal") return json({ error: "L’analyse a été refusée par le modèle. Reformule ou réduis la période." }, 422);
-    // deno-lint-ignore no-explicit-any
-    const text = (msg.content as any[]).filter((b) => b.type === "text").map((b) => b.text).join("\n").trim();
+    const text = await complete(SYSTEM, prompt, "deep");
     return json({ text, from, to: now.date });
   } catch (e) {
-    if (e instanceof Anthropic.AuthenticationError) return json({ error: "Clé ANTHROPIC_API_KEY invalide." }, 502);
-    if (e instanceof Anthropic.RateLimitError) return json({ error: "Service IA saturé, réessaie dans une minute." }, 503);
-    if (e instanceof Anthropic.APIError) return json({ error: `Erreur API IA (${e.status}).` }, 502);
     console.error("ai", String(e));
-    return json({ error: "Erreur interne." }, 500);
+    return json({ error: String((e as Error).message || e) }, 502);
   }
 });

@@ -59,23 +59,24 @@ Scénario type (**n8n** ou **Make**, ~10 min) : `Webhook` → `WhatsApp Business
 | `horizon_files` + RPC `horizon_file_*` | Photos du vision board et mémos audio (data URL, 6 Mo max). |
 | Edge Function `horizon-cron` + `pg_cron` (chaque minute) | Web Push VAPID : rappels tâches/RDV, brief du matin, résumé du soir, même app fermée ; résumé WhatsApp quotidien. |
 | Edge Function `horizon-whatsapp` | Webhook WhatsApp Cloud API : `ajoute …`, `tâches`, `fait 2`, entrées de journal, `résumé`, `aide`. |
-| Edge Function `horizon-ai` | Analyse IA du journal (API Claude), 10/jour/espace. |
+| Edge Function `horizon-ai` | **Jarvis** : conversation qui agit (tâches, journal, RDV) + analyse du journal. Moteur : ANANSE / APEX IA via son serveur MCP (`apex_chat`, projet Vercel `chat`, https://apexia.apxafrica.com/api/mcp). Repli Claude si seule `ANTHROPIC_API_KEY` est définie. 100 messages + 10 analyses/jour/espace. |
 
 Toutes les tables ont RLS activé **sans policy** : accès uniquement via les fonctions `SECURITY DEFINER` qui exigent la clé. Le client n'embarque que la clé publique `anon` (`js/config.js`).
 
 ### Secrets à saisir (Supabase → Edge Functions → Secrets)
 | Secret | Pour |
 |---|---|
-| `ANTHROPIC_API_KEY` | Analyse IA |
+| `ANANSE_TOKEN` | Jarvis : **même valeur** que la variable `MCP_TOKEN` du projet Vercel `chat` (ANANSE) |
+| `ANTHROPIC_API_KEY` (optionnel) | Moteur de secours si ANANSE n'est pas configuré |
 | `WA_TOKEN`, `WA_PHONE_ID` | Envoi WhatsApp (Meta WhatsApp Cloud API : token permanent d'utilisateur système, ID du numéro) |
 | `WA_VERIFY_TOKEN` | Vérification du webhook Meta (chaîne de ton choix) |
 | `WA_APP_SECRET` (optionnel) | Vérification de signature des messages entrants |
 
-Webhook à déclarer dans l'app Meta (WhatsApp → Configuration) : `https://sksggynzyufwuzktqqww.supabase.co/functions/v1/horizon-whatsapp`, champ `messages`.
+Webhook à déclarer dans l'app Meta (WhatsApp → Configuration) : `https://sksggynzyufwuzktqqww.supabase.co/functions/v1/horizon-whatsapp`, champ `messages`. Processus complet pas à pas : `GUIDE.md`, section 9. Le webhook répond 200 immédiatement et traite en arrière-plan (`EdgeRuntime.waitUntil`) pour éviter les renvois Meta.
 
 ### Redéployer les fonctions
 ```bash
-./scripts/sync-shared.sh   # copie _shared/horizon.ts dans chaque fonction
+./scripts/sync-shared.sh   # copie _shared/horizon.ts (et jarvis.ts) dans chaque fonction
 supabase functions deploy horizon-cron horizon-whatsapp horizon-ai --no-verify-jwt --project-ref sksggynzyufwuzktqqww
 ```
 

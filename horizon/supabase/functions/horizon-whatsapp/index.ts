@@ -1,6 +1,7 @@
 // Bot WhatsApp (WhatsApp Business Cloud API) : pilote Horizon par message.
 // GET = vérification du webhook Meta ; POST = messages entrants.
 import { admin, localNow, parseQuick, dailySummary, mutate, waSend, uid, type State } from "./shared.ts";
+import { ask, engine, quota } from "./jarvis.ts";
 
 const HELP = `*Horizon — commandes*
 • ajoute <tâche>  ex : ajoute Appeler Awa demain 10h !!
@@ -8,6 +9,7 @@ const HELP = `*Horizon — commandes*
 • fait <n°>  → coche la tâche n°
 • note / victoire / erreur / échec / difficulté / doute / question / leçon / idée <texte>
 • résumé  → le bilan du jour
+• jarvis <question>  → ton assistant IA (ou écris simplement ta question)
 • aide`;
 
 const JT: Record<string, string> = { note: "note", victoire: "victoire", erreur: "erreur", "échec": "echec", echec: "echec", "difficulté": "difficulte", difficulte: "difficulte", doute: "doute", question: "question", "leçon": "lecon", lecon: "lecon", "idée": "idee", idee: "idee", gratitude: "gratitude" };
@@ -29,6 +31,7 @@ async function handle(from: string, text: string) {
   const { data: link } = await admin.from("horizon_wa_links").select("space_id").eq("phone", from).maybeSingle();
   if (!link) return waSend(from, "Ce numéro n’est pas encore lié à Horizon.\nOuvre l’app → Réglages → Synchronisation, renseigne ce numéro WhatsApp puis Enregistrer.");
   const { data: sp } = await admin.from("horizon_spaces").select("tz").eq("id", link.space_id).single();
+  const space = { id: link.space_id as string, tz: sp!.tz as string };
   const now = localNow(sp!.tz);
   const msg = text.trim();
   const [first, ...rest] = msg.split(/\s+/);
@@ -84,7 +87,17 @@ async function handle(from: string, text: string) {
     return waSend(from, dailySummary(data!.state, now.date));
   }
 
-  return waSend(from, "Je n’ai pas compris. 🤔\n\n" + HELP);
+  // Tout le reste (ou « jarvis … ») part à Jarvis, qui peut répondre et agir.
+  const question = ["jarvis", "j"].includes(cmd) ? arg : msg;
+  if (!question || !engine()) return waSend(from, "Je n’ai pas compris. 🤔\n\n" + HELP);
+  if (!(await quota(space.id, `jv:${now.date}:`, 100))) return waSend(from, "Limite de 100 messages Jarvis aujourd’hui atteinte.");
+  try {
+    const r = await ask(space, question, "whatsapp");
+    return waSend(from, r.text.replace(/\*\*/g, "*").replace(/^#+\s*/gm, ""));
+  } catch (e) {
+    console.error("jarvis wa", String(e));
+    return waSend(from, "Jarvis est momentanément indisponible. Réessaie dans un instant.\n\n" + HELP);
+  }
 }
 
 Deno.serve(async (req) => {
@@ -95,12 +108,18 @@ Deno.serve(async (req) => {
   }
   const raw = await req.text();
   if (!(await verifySignature(req, raw))) return new Response("bad signature", { status: 401 });
-  try {
-    const body = JSON.parse(raw);
-    for (const entry of body.entry || []) for (const ch of entry.changes || []) for (const m of ch.value?.messages || []) {
-      if (m.type === "text") await handle(m.from, m.text.body);
-      else await waSend(m.from, "Envoie un message texte (les notes vocales WhatsApp ne sont pas encore prises en charge).\n\n" + HELP);
-    }
-  } catch (e) { console.error("wa", String(e)); }
-  return new Response("ok"); // toujours 200 pour que Meta ne réessaie pas en boucle
+  // Réponse 200 immédiate (Meta renvoie le message si le webhook tarde) ; traitement en arrière-plan.
+  const work = (async () => {
+    try {
+      const body = JSON.parse(raw);
+      for (const entry of body.entry || []) for (const ch of entry.changes || []) for (const m of ch.value?.messages || []) {
+        if (m.type === "text") await handle(m.from, m.text.body);
+        else await waSend(m.from, "Envoie un message texte (les notes vocales WhatsApp ne sont pas encore prises en charge).\n\n" + HELP);
+      }
+    } catch (e) { console.error("wa", String(e)); }
+  })();
+  // deno-lint-ignore no-explicit-any
+  const rt = (globalThis as any).EdgeRuntime;
+  if (rt?.waitUntil) rt.waitUntil(work); else await work;
+  return new Response("ok");
 });

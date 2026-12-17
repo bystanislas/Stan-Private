@@ -26,7 +26,7 @@ export const JTYPES = {
   idee: { label: 'Idée', icon: 'sparkles', color: '#0891B2' },
   gratitude: { label: 'Gratitude', icon: 'heart', color: '#DB2777' },
   resume: { label: 'Résumé auto', icon: 'sparkles', color: '#0F3D33' },
-  ia: { label: 'Analyse IA', icon: 'sparkles', color: '#7C3AED' },
+  ia: { label: 'Analyse Jarvis', icon: 'sparkles', color: '#7C3AED' },
 };
 
 const DEFAULT = () => ({

@@ -166,6 +166,16 @@ export const pushOn = () => kvGet('pushOn');
 /** Associe le numéro WhatsApp à l'espace (bot : « ajoute … », « tâches », « fait 2 »…). */
 export async function linkWhatsApp(phone) { if (cfg?.key) await rpc('horizon_wa_link', { p_key: cfg.key, p_phone: phone || '' }); }
 
+/** Conversation avec Jarvis (moteur ANANSE / APEX IA). L'échange est enregistré dans l'espace. */
+export async function jarvis(message, id) {
+  if (!cfg?.key) throw new Error('Active la synchronisation (Réglages) pour parler à Jarvis');
+  await syncNow();
+  const r = await fetch(`${SUPABASE_URL}/functions/v1/horizon-ai`, { method: 'POST', headers: H, body: JSON.stringify({ key: cfg.key, mode: 'chat', message, id }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || `Erreur ${r.status}`);
+  return j;
+}
+
 /** Analyse IA du journal (serveur). */
 export async function analyze(days = 30) {
   if (!cfg?.key) throw new Error('Active la synchronisation pour utiliser l’analyse IA');
