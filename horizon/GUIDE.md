@@ -1,0 +1,280 @@
+# Mode d'emploi Horizon
+
+Horizon est ton système de pilotage personnel : tu **visualises** (vision board), tu **planifies** (objectifs année → mois → semaine), tu **exécutes** (tâches, projets, agenda), tu **apprends** (journal, revues) et tu **mesures** (jauges, rapports). Ce guide t'explique tout, de l'installation aux automatisations.
+
+## 1. Démarrer en 5 minutes
+
+1. Ouvre l'application et renseigne ton **prénom**, ton **mot de l'année** et ton **numéro WhatsApp**.
+2. Choisis un **modèle de départ** (Entrepreneur, Finances, Santé…) ou pars de zéro. Tout est modifiable ensuite.
+3. Va dans **Réglages → Synchronisation → Activer**, puis **Notifications → Activer** (rappels même app fermée).
+4. Ajoute **3 à 6 visions** sur ton Vision board (une par domaine de vie important).
+5. Fixe **3 à 5 objectifs annuels**, puis utilise « Importer depuis l'année » dans l'onglet Mois.
+6. Capture tes premières tâches avec le bouton **+**.
+
+> Règle d'or : moins mais mieux. 3 objectifs tenus valent mieux que 15 abandonnés.
+
+## 2. Installer sur téléphone et ordinateur
+
+| Appareil | Procédure |
+|---|---|
+| Android (Chrome) | Menu ⋮ → **Installer l'application** |
+| iPhone / iPad (Safari) | Bouton Partager → **Sur l'écran d'accueil** (obligatoire pour recevoir les notifications) |
+| Windows / Mac (Chrome, Edge) | Icône d'installation dans la barre d'adresse, ou Réglages → **Installer** |
+
+Une fois installée, Horizon s'ouvre comme une vraie application, plein écran, et fonctionne **sans connexion internet**.
+
+Raccourcis (appui long sur l'icône, Android/ordinateur) : **Capturer**, **Note vocale**, **Rapport du jour**.
+
+## 3. Ta routine recommandée
+
+### Le matin — 2 minutes
+1. Ouvre **Aujourd'hui** (ou touche la notification « Ton plan du jour »).
+2. Fais ton **check-in** : humeur et énergie.
+3. Vérifie tes **3 essentiels** et l'agenda. Reporte les tâches en retard si besoin (« Tout reporter à aujourd'hui »).
+
+### Dans la journée — 10 secondes par capture
+- Une idée, une tâche, une personne rencontrée ? Bouton **+** → tape ou dicte → Entrée.
+- Coche les tâches au fil de l'eau : chaque coche rapporte de l'XP.
+
+### Le soir — 3 minutes
+1. Coche tes **habitudes** du jour.
+2. Note dans le **Journal** au moins une victoire, et si besoin une erreur, une difficulté ou un doute.
+3. Le **résumé du jour** est généré automatiquement à l'heure choisie : envoie-le sur WhatsApp en 1 clic.
+
+### Chaque semaine — 10 minutes (lundi)
+- Horizon génère le **bilan de la semaine** et t'invite à la **revue hebdo**.
+- Tes « priorités de la semaine prochaine » deviennent automatiquement des **tâches du lundi**.
+
+### Chaque mois — 20 minutes (le 1er)
+- Bilan mensuel automatique, objectifs non atteints **reportés automatiquement**.
+- Revue mensuelle : tes « objectifs du mois prochain » sont créés automatiquement.
+
+### Chaque année
+- Bilan annuel automatique le 1er janvier. Mets à jour ton mot de l'année et ton vision board.
+
+## 4. Saisie rapide (langage naturel)
+
+Dans n'importe quel champ de capture, écris ta tâche en langage courant. Horizon comprend :
+
+| Tu écris | Résultat |
+|---|---|
+| `aujourd'hui`, `demain`, `après-demain` | Date d'échéance |
+| `lundi`, `vendredi`… | Prochain jour de la semaine |
+| `25/12`, `03/02/2027`, `le 15` | Date précise |
+| `10h`, `14h30`, `9:15` | Heure (+ rappel automatique) |
+| `!` | Priorité **haute** |
+| `!!` | Priorité **critique** (apparaît dans « Les 3 essentiels ») |
+| `#wallet` | Rattache au projet dont le nom commence par « wallet » |
+| `chaque jour`, `chaque semaine`, `chaque mois` | Tâche récurrente |
+
+### Exemples prêts à copier
+- `Appeler Awa demain 10h !! #wallet`
+- `Envoyer le devis client vendredi 9h !`
+- `Séance de sport 6h30 chaque jour`
+- `Revue de trésorerie lundi 8h chaque semaine`
+- `Payer le loyer le 5 chaque mois !`
+- `Préparer le pitch 25/12 14h !! #levée`
+
+Une heure sans date = aujourd'hui. Sans date du tout, depuis l'accueil = aujourd'hui ; depuis Tâches = « Boîte » (à planifier).
+
+## 5. Les modules en détail
+
+### Aujourd'hui
+Ton tableau de bord : jauges, score, check-in, habitudes, 3 essentiels, tâches du jour et en retard, rendez-vous, relances de contacts, résumé du jour, et une vision tirée de ton board pour garder le cap.
+
+### Vision board
+- **+ Vision** : une photo (galerie ou lien), un titre, un domaine de vie, et surtout **pourquoi** c'est important.
+- Sans photo, la carte prend la couleur de son domaine.
+- Lie des objectifs à une vision : sa barre de progression se calcule automatiquement.
+- Filtre par domaine avec les pastilles en haut.
+
+### Objectifs
+- Trois horizons : **Année**, **Mois**, **Semaine**. Navigue entre les périodes avec les flèches.
+- Trois façons de mesurer, au choix :
+  1. **Chiffrée** : valeur actuelle / cible (ex. 18 500 000 / 50 000 000 FCFA).
+  2. **Automatique** : lie des tâches à l'objectif, la progression = tâches terminées.
+  3. **Manuelle** : curseur 0–100 %.
+- **Importer depuis l'année / le mois** : décline tes grands objectifs en objectifs de période.
+- Le 1er de chaque mois, les objectifs mensuels non atteints sont **reportés** (étiquette « Reporté de… »).
+
+### Tâches
+- Onglets : Aujourd'hui (inclut les retards), Semaine, À venir, Boîte (sans date), Toutes, Terminées.
+- Touche une tâche pour l'éditer : échéance, heure, priorité, répétition, projet, objectif, personnes, notes, rappel.
+- Depuis une tâche : **Google Agenda** ou **rappel WhatsApp** en un clic.
+- Une tâche récurrente cochée recrée automatiquement l'occurrence suivante.
+
+### Projets
+- Trois colonnes : **À réaliser**, **En cours**, **Réalisés**. Chaque carte montre l'avancement, le compte à rebours (J-12) et les personnes impliquées.
+- Ouvre un projet pour voir et ajouter ses tâches. Quand toutes sont cochées, le projet passe en « Réalisé » (+100 XP).
+
+### Agenda
+- Calendrier mensuel : point vert = rendez-vous, doré = tâches, rouge = échéance projet.
+- Touche un jour pour voir son contenu et y ajouter une tâche ou un rendez-vous.
+- **Sync calendrier** : voir section 8.
+
+### Journal
+Choisis le type d'entrée, écris ou **dicte**, puis Enregistrer :
+
+| Type | À utiliser pour |
+|---|---|
+| Victoire | Ce que tu as réussi, même petit |
+| Erreur | Ce que tu as mal fait et ce que tu changerais |
+| Échec | Ce qui n'a pas marché malgré l'effort, et pourquoi |
+| Difficulté | Un obstacle, un blocage en cours |
+| Doute | Une hésitation, une peur, une décision incertaine |
+| Question | Une question ouverte à creuser |
+| Leçon apprise | Le principe que tu retiens |
+| Idée | Une opportunité, un concept |
+| Gratitude | Ce pour quoi tu es reconnaissant |
+
+- **Mémo audio** : enregistre ta voix directement dans le journal.
+- Filtres : Victoires, Erreurs & leçons, Doutes & questions, Idées, Résumés auto.
+
+> Astuce : relis tes « Erreurs & leçons » chaque mois. C'est la mine d'or de ta progression.
+
+### Personnes
+- Pour chaque rencontre : nom, entreprise, téléphone, **contexte de la rencontre**, date, **prochaine relance**, tags (investisseur, client, mentor…).
+- Les relances dues apparaissent sur l'accueil. Boutons **WhatsApp** et **Appeler** directs.
+
+### Habitudes
+- Grille des 7 derniers jours : touche une case pour cocher ou décocher (même un jour passé).
+- La flamme 🔥 indique ta série de jours consécutifs.
+
+### Rapports
+- Jour, Semaine, Mois, Année, navigables avec les flèches.
+- Envoi : **WhatsApp**, **Partager** (menu natif du téléphone), **E-mail**, **Copier**, **Automatisation** (webhook).
+- Graphique des 14 derniers jours, **Succès** débloqués, et **archives** des bilans automatiques.
+
+## 6. Jauges, score et niveaux
+
+| Jauge | Calcul |
+|---|---|
+| Niveau | Progression vers le niveau suivant (XP) |
+| Semaine | Moyenne : tâches planifiées cette semaine terminées + objectifs de la semaine |
+| Mois | Moyenne : tâches du mois + objectifs du mois |
+| Année | Moyenne : objectifs de l'année + tâches de l'année |
+| **Score d'accomplissement /100** | 40 % semaine · 25 % mois · 20 % habitudes (7 j) · 15 % régularité du journal (7 j) |
+
+### Gagner de l'XP
+| Action | XP |
+|---|---|
+| Tâche normale / haute / critique | +10 / +15 / +20 |
+| Habitude cochée | +5 |
+| Entrée de journal, contact, objectif créé | +5 |
+| Revue hebdo ou mensuelle | +50 |
+| Projet réalisé | +100 |
+
+Rangs : Initié → Apprenti → Bâtisseur → Stratège → Accompli → Visionnaire → Maître → Légende.
+
+## 7. Notifications et rappels
+
+Active-les dans **Réglages → Notifications**. Tu recevras :
+- le **brief du matin** (heure réglable, 5h–9h) ;
+- un **rappel avant chaque tâche horodatée et rendez-vous** (0 à 60 min avant, réglable) ;
+- le **résumé du soir** (18h–23h) ;
+- les invitations aux **revues** hebdo et mensuelle ;
+- les montées de **niveau**.
+
+### Rappels même application fermée
+Active d'abord la **synchronisation** (section 13), puis **Réglages → Notifications → Activer** sur chaque appareil. Le serveur Horizon vérifie ton planning **chaque minute** et envoie les rappels, le brief du matin et le résumé du soir par notification push, même si l'app est fermée ou le téléphone verrouillé.
+
+Sans synchronisation, les notifications partent seulement quand Horizon est ouvert ou en arrière-plan récent. En complément, la synchronisation calendrier (section 8) ajoute des alarmes 100 % natives.
+
+## 8. Synchroniser avec ton calendrier
+
+1. **Agenda → Sync calendrier** : télécharge `horizon-agenda.ics` (rendez-vous, tâches datées, échéances projets, relances, avec alarmes et récurrences).
+2. Ouvre le fichier :
+   - **iPhone** : il s'ajoute à Calendrier.
+   - **Android** : ouvre-le avec Google Agenda.
+   - **Ordinateur** : Google Agenda → Paramètres → Importer, ou double-clic (Outlook / Calendrier Mac).
+3. Refais l'export après une grosse planification (ex. chaque lundi).
+
+Dans l'autre sens : **Importer un .ics** ajoute à Horizon les événements exportés de ton calendrier.
+
+Pour un élément isolé : bouton **Google Agenda** sur le rendez-vous ou la tâche.
+
+## 9. WhatsApp et automatisations
+
+### Bot WhatsApp — piloter Horizon par message
+Une fois la synchronisation active et ton numéro renseigné dans **Réglages → Profil**, écris au numéro du bot Horizon :
+
+| Message | Effet |
+|---|---|
+| `ajoute Appeler Awa demain 10h !!` (ou `+ …`, `tâche …`) | crée la tâche, avec la même saisie naturelle que l'app |
+| `tâches` | liste numérotée des tâches du jour et en retard |
+| `fait 2` | coche la tâche n°2 de la liste |
+| `idée …`, `victoire …`, `erreur …`, `doute …`, `leçon …`, `question …`, `gratitude …` | ajoute une entrée au journal |
+| `résumé` | renvoie le résumé du jour |
+| `aide` | rappelle les commandes |
+
+Chaque soir à l'heure du résumé, le bot t'envoie aussi ton **résumé quotidien**. Tout apparaît en temps réel sur tes appareils.
+
+### Niveau 1 — en un clic (aucune configuration)
+Renseigne ton numéro dans Réglages (format international, ex. `+225 07 00 00 00 00`). Le bouton **WhatsApp** ouvre la conversation avec le rapport déjà rédigé : il ne reste qu'à appuyer sur Envoyer. Tu peux aussi l'envoyer à un associé, un mentor ou un groupe.
+
+### Niveau 2 — 100 % automatique (webhook)
+1. Crée un scénario sur **Make** ou **n8n** commençant par un module **Webhook**. Copie l'URL fournie.
+2. Colle-la dans **Réglages → Webhook**, active « Envoyer automatiquement le résumé quotidien », puis **Tester**.
+3. Ajoute les modules de sortie :
+   - **WhatsApp Business Cloud API** ou **Twilio WhatsApp** : destinataire = champ `whatsapp`, message = champ `text` ;
+   - **Gmail** : objet = `title`, corps = `text` ;
+   - **Google Sheets** : une ligne par rapport, pour l'historique.
+
+Événements envoyés : `daily_summary`, `weekly_report`, `monthly_report`, `yearly_report`, `manual_report`, `test`.
+
+> WhatsApp impose un **modèle de message approuvé** pour écrire à quelqu'un hors fenêtre de 24 h. Pour les envois vers ton propre numéro, réponds une fois par jour au numéro d'envoi, ou fais approuver un modèle « Rapport Horizon ».
+
+## 10. Voix
+
+- **Dictée** : bouton micro dans les champs de texte et la capture rapide. Parle, le texte s'écrit. Touche à nouveau pour arrêter.
+- **Note vocale** : bouton sur l'accueil ou raccourci de l'icône → dicte, choisis le type, enregistre.
+- **Mémo audio** : dans le Journal, enregistre ta voix telle quelle.
+- Si la dictée n'est pas proposée par ton navigateur, utilise le micro de ton clavier.
+
+## 11. Analyse IA du journal
+
+**Journal → Analyse IA** ou **Rapports → Analyse IA** (7 jours, 30 jours ou 3 mois). Un coach IA lit ton journal, tes objectifs, tes tâches en retard et tes check-ins d'humeur, puis te rend :
+- une synthèse en 3 phrases ;
+- les **erreurs et échecs qui reviennent** et leurs causes probables ;
+- les **doutes et questions en suspens**, avec une manière de les trancher ;
+- tes forces à capitaliser, les corrélations énergie/humeur, les écarts avec tes objectifs ;
+- **5 recommandations concrètes** pour les 7 prochains jours et une question à te poser.
+
+Tu peux l'enregistrer dans le journal (filtre « Analyses IA »), la copier ou l'envoyer sur WhatsApp. Plus ton journal est régulier et précis, plus l'analyse est pertinente. Limite : 10 analyses par jour. Nécessite la synchronisation.
+
+## 12. Modèles
+
+**Menu → Modèles** : des plans prêts à l'emploi (visions, objectifs, projets, tâches datées, habitudes) que tu ajoutes en un clic, puis que tu adaptes. Ils s'ajoutent à tes données sans rien effacer. Tu peux en combiner plusieurs (ex. Entrepreneur + Santé 90 jours).
+
+## 13. Synchronisation, sauvegarde et changement d'appareil
+
+### Synchroniser téléphone et ordinateur (temps réel)
+1. Sur ton premier appareil : **Réglages → Synchronisation → Activer sur cet appareil**. Une **clé secrète** est créée (ex. `ABCDE-FGHIJ-…`).
+2. **M'envoyer le lien** (WhatsApp vers toi-même) ou **Copier le lien d'appairage**.
+3. Ouvre ce lien sur ton autre appareil, accepte : c'est connecté. Alternative : Réglages → **J'ai déjà une clé** et colle-la.
+
+Toute modification apparaît sur les autres appareils en **2 à 3 secondes**. Hors ligne, tu continues à travailler : tout se synchronise au retour du réseau, et les modifications faites en parallèle sur deux appareils sont **fusionnées** (rien n'est écrasé). Photos du vision board et mémos audio sont synchronisés aussi.
+
+> La clé est ton seul identifiant : ne la partage avec personne. Le serveur n'en conserve qu'une empreinte chiffrée (SHA-256). Si tu la perds, tes données restent sur tes appareils : réactive une nouvelle synchronisation.
+
+### Sauvegarde
+- **Réglages → Sauvegarder** : un fichier JSON complet (photos et audio inclus), à ranger dans Google Drive ou iCloud une fois par mois.
+- **Restaurer** pour revenir à cet état sur n'importe quel appareil.
+
+## 14. Questions fréquentes
+
+**Je ne reçois pas de notifications sur iPhone.** Horizon doit être installé sur l'écran d'accueil (iOS 16.4 ou plus récent), puis les notifications activées depuis l'app installée.
+
+**J'ai perdu mes données.** Vider les données du navigateur efface l'app. Restaure ta dernière sauvegarde. D'où l'importance de la sauvegarde hebdo.
+
+**Mes données passent-elles du téléphone à l'ordinateur ?** Oui, en temps réel, dès que la synchronisation est activée (section 13).
+
+**Le bot WhatsApp ne me répond pas.** Vérifie que ton numéro dans Réglages correspond exactement au numéro qui écrit (indicatif inclus) et que la synchronisation est active, puis ré-enregistre les Réglages.
+
+**L'analyse IA affiche « non configurée ».** Le service IA du serveur n'est pas encore activé par l'administrateur (clé API à ajouter côté serveur).
+
+**Comment repartir de zéro ?** Réglages → Tout effacer (double confirmation).
+
+**Une tâche cochée par erreur ?** Touche à nouveau la case, elle se rouvre (l'XP est retiré).
+
+**Comment supprimer un élément ?** Ouvre-le, puis touche l'icône corbeille en bas de la fenêtre.

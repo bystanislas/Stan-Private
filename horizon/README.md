@@ -35,10 +35,10 @@ cd horizon && python3 -m http.server 8080
 ```
 
 ## Déployer (gratuit) et installer sur le téléphone
-1. Déposer le dossier `horizon/` sur **Netlify Drop** (app.netlify.com/drop), **Cloudflare Pages** ou **Vercel** → URL HTTPS.
+1. Production : **Vercel** (projet `horizon`). Alternative : tout hébergeur statique HTTPS (Netlify, Cloudflare Pages).
 2. **Android / Chrome / Edge** : menu → « Installer l'application ».
 3. **iPhone** : Safari → Partager → « Sur l'écran d'accueil » (requis pour les notifications sur iOS ≥ 16.4).
-4. Réglages → Activer les notifications.
+4. Réglages → Synchronisation → Activer, puis Notifications → Activer.
 
 ## Connecter WhatsApp en automatique (webhook)
 Bouton WhatsApp = envoi en 1 clic (lien `wa.me`, sans configuration).
@@ -51,33 +51,67 @@ Scénario type (**n8n** ou **Make**, ~10 min) : `Webhook` → `WhatsApp Business
 
 > Le webhook part du navigateur : il s'exécute quand l'app est ouverte (ou rouverte) à l'heure prévue. Pour un envoi garanti même app fermée, planifier le scénario côté n8n/Make (cron) — voir « Évolutions ».
 
+## Backend en ligne (Supabase, projet `apex-agences`, tables préfixées `horizon_`)
+| Brique | Rôle |
+|---|---|
+| `horizon_spaces` + RPC `horizon_pull` / `horizon_push` | État synchronisé par « espace » (clé secrète ≥ 24 car., seule l'empreinte SHA-256 est stockée). Verrou optimiste par version, fusion à 3 voies côté client (`js/sync.js`). |
+| Realtime broadcast `hz-<hash32>` | Notifie les autres appareils à chaque écriture (latence mesurée ≈ 2 s). |
+| `horizon_files` + RPC `horizon_file_*` | Photos du vision board et mémos audio (data URL, 6 Mo max). |
+| Edge Function `horizon-cron` + `pg_cron` (chaque minute) | Web Push VAPID : rappels tâches/RDV, brief du matin, résumé du soir, même app fermée ; résumé WhatsApp quotidien. |
+| Edge Function `horizon-whatsapp` | Webhook WhatsApp Cloud API : `ajoute …`, `tâches`, `fait 2`, entrées de journal, `résumé`, `aide`. |
+| Edge Function `horizon-ai` | Analyse IA du journal (API Claude), 10/jour/espace. |
+
+Toutes les tables ont RLS activé **sans policy** : accès uniquement via les fonctions `SECURITY DEFINER` qui exigent la clé. Le client n'embarque que la clé publique `anon` (`js/config.js`).
+
+### Secrets à saisir (Supabase → Edge Functions → Secrets)
+| Secret | Pour |
+|---|---|
+| `ANTHROPIC_API_KEY` | Analyse IA |
+| `WA_TOKEN`, `WA_PHONE_ID` | Envoi WhatsApp (Meta WhatsApp Cloud API : token permanent d'utilisateur système, ID du numéro) |
+| `WA_VERIFY_TOKEN` | Vérification du webhook Meta (chaîne de ton choix) |
+| `WA_APP_SECRET` (optionnel) | Vérification de signature des messages entrants |
+
+Webhook à déclarer dans l'app Meta (WhatsApp → Configuration) : `https://sksggynzyufwuzktqqww.supabase.co/functions/v1/horizon-whatsapp`, champ `messages`.
+
+### Redéployer les fonctions
+```bash
+./scripts/sync-shared.sh   # copie _shared/horizon.ts dans chaque fonction
+supabase functions deploy horizon-cron horizon-whatsapp horizon-ai --no-verify-jwt --project-ref sksggynzyufwuzktqqww
+```
+
 ## Données & confidentialité
-Stockées **localement** (IndexedDB) sur l'appareil. Réglages → Sauvegarder / Restaurer (JSON incluant images et audio) pour migrer entre appareils.
+Stockées **localement** (IndexedDB, fonctionne hors ligne). Si la synchronisation est activée, une copie est stockée dans Supabase, rattachée à l'empreinte de la clé. Sauvegarde/restauration JSON disponible en plus.
 
 ## Architecture
 ```
 horizon/
 ├── index.html            # shell
 ├── manifest.webmanifest  # installation PWA + raccourcis (Capturer, Note vocale, Rapport)
-├── sw.js                 # hors-ligne + clic notification
+├── GUIDE.md              # mode d'emploi (affiché dans l'app)
+├── vercel.json           # en-têtes (sw.js non mis en cache)
+├── sw.js                 # hors-ligne + push + clic notification
 ├── css/app.css           # design system (clair/sombre auto)
 └── js/
     ├── app.js            # routeur, vues, formulaires, voix, actions
     ├── core.js           # état, stats, jauges, XP, automatisations, rapports, ICS, WhatsApp, webhook
+    ├── sync.js           # synchro Supabase, temps réel, push, WhatsApp, IA
+    ├── config.js         # URL + clé publique Supabase, clé VAPID publique
+    ├── templates.js      # 8 modèles prêts à l'emploi
     ├── db.js             # IndexedDB (+ repli)
     ├── icons.js          # icônes SVG
-    └── utils.js          # dates, formatage
+    └── utils.js          # dates, formatage, rendu Markdown
+supabase/functions/       # Edge Functions (Deno) : horizon-cron, horizon-whatsapp, horizon-ai, _shared
 ```
-Vanilla JS (modules ES), zéro dépendance, zéro build.
+Front : Vanilla JS (modules ES), zéro dépendance, zéro build.
 
 ## Limites connues
-- Notifications en arrière-plan app **totalement fermée** : nécessitent un serveur Web Push (non inclus). Contournement natif : export `.ics` (alarmes du calendrier du téléphone).
-- Synchronisation multi-appareils temps réel : non incluse (sauvegarde/restauration manuelle).
+- iPhone : notifications push uniquement si l'app est installée sur l'écran d'accueil (iOS ≥ 16.4).
+- WhatsApp : hors fenêtre de 24 h, Meta exige un modèle de message approuvé pour les envois sortants (résumé quotidien). Écrire une fois par jour au bot rouvre la fenêtre.
+- Conflit sur un même champ modifié hors ligne sur deux appareils : la dernière synchronisation locale gagne (les ajouts/suppressions d'éléments sont toujours fusionnés).
 - Dictée vocale : Chrome/Edge/Safari ; sinon, micro du clavier.
 
 ## Évolutions recommandées (par ROI)
-1. **Sync cloud** Supabase (auth + Postgres + storage) → multi-appareils temps réel.
-2. **Web Push** serveur (Supabase Edge Function + VAPID) → rappels app fermée.
-3. **Bot WhatsApp entrant** (Cloud API) : « ajoute tâche … » par message → webhook → Horizon.
-4. **Résumé IA** (API Claude) des journaux hebdo : patterns d'erreurs, doutes récurrents, recommandations.
-5. **Sync Google Calendar bidirectionnelle** (OAuth).
+1. **Sync Google Calendar bidirectionnelle** (OAuth).
+2. **Comptes multi-utilisateurs / partage d'objectifs** (équipe, couple, mentor).
+3. **Résumé vocal** : transcription serveur des mémos audio pour l'analyse IA.
+4. **Tableau de bord mentor** en lecture seule (lien partagé).

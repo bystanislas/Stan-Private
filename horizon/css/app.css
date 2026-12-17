@@ -337,3 +337,36 @@ textarea { resize: vertical; }
 #toast { position: fixed; z-index: 60; left: 50%; bottom: calc(var(--tab-h) + var(--safe-b) + 16px); transform: translate(-50%, 20px); background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 12px; font-size: 14px; font-weight: 550; opacity: 0; pointer-events: none; transition: all .25s; max-width: 90vw; text-align: center; }
 #toast.show { opacity: 1; transform: translate(-50%, 0); }
 @media (min-width: 960px) { #toast { bottom: 28px; } }
+
+/* ---------- Markdown (mode d'emploi, analyses IA) ---------- */
+.md { line-height: 1.6; }
+.md h2 { font-size: 1.35rem; margin: 0 0 .6rem; }
+.md h3 { font-size: 1.1rem; margin: 1.6rem 0 .5rem; padding-top: .8rem; border-top: 1px solid var(--line); scroll-margin-top: 16px; }
+.md h4 { font-size: 1rem; margin: 1.1rem 0 .35rem; }
+.md h5 { font-size: .95rem; margin: .9rem 0 .3rem; }
+.md p, .md ul, .md ol, .md blockquote { margin: 0 0 .7rem; }
+.md ul, .md ol { padding-left: 1.25rem; }
+.md li { margin: .2rem 0; }
+.md code { background: color-mix(in srgb, var(--accent) 9%, transparent); padding: .1rem .35rem; border-radius: 6px; font-size: .88em; }
+.md blockquote { border-left: 3px solid var(--gold); padding: .4rem .8rem; background: color-mix(in srgb, var(--gold) 8%, transparent); border-radius: 0 8px 8px 0; }
+.md hr { border: 0; border-top: 1px solid var(--line); margin: 1rem 0; }
+.md a { color: var(--accent); }
+.md-table { overflow-x: auto; margin: 0 0 .8rem; }
+.md table { border-collapse: collapse; width: 100%; font-size: .9rem; }
+.md th, .md td { text-align: left; padding: .45rem .6rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+.md th { font-weight: 600; background: color-mix(in srgb, var(--accent) 6%, transparent); }
+.md.mini { font-size: .9rem; max-height: 14rem; overflow: hidden; mask-image: linear-gradient(#000 75%, transparent); }
+.md.mini h2, .md.mini h3 { font-size: .95rem; margin: .5rem 0 .2rem; border: 0; padding: 0; }
+
+/* ---------- Modèles ---------- */
+.tpl-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); margin-bottom: 14px; }
+.tpl { cursor: pointer; border-top: 3px solid var(--c); transition: transform .15s, box-shadow .15s; margin: 0; }
+.tpl:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg, 0 8px 24px rgba(0,0,0,.08)); }
+.tpl h3 { margin: .5rem 0 .3rem; font-size: 1rem; }
+.tpl-ic { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; color: var(--c); background: color-mix(in srgb, var(--c) 12%, transparent); }
+.tpl .meta { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: .5rem; font-size: .78rem; color: var(--muted); }
+
+/* ---------- Synchro & IA ---------- */
+.keybox { display: flex; align-items: center; gap: 8px; padding: .55rem .7rem; border: 1px dashed var(--line); border-radius: 10px; }
+.keybox code { flex: 1; font-size: .85rem; letter-spacing: .04em; word-break: break-all; }
+.ai-card { background: linear-gradient(135deg, color-mix(in srgb, #7C3AED 7%, var(--surface)), var(--surface)); }

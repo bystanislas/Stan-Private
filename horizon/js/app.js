@@ -1,5 +1,7 @@
 // Interface : routeur, vues, formulaires, actions, voix, PWA.
-import { $, $$, uid, ymd, parseYmd, addDays, addMonths, startOfWeek, isoWeek, monthKey, esc, fDay, fShort, fLong, fMonth, relDay, countdown, daysBetween, pct, cap, initials, nf } from './utils.js';
+import { $, $$, uid, ymd, parseYmd, addDays, addMonths, startOfWeek, isoWeek, monthKey, esc, fDay, fShort, fLong, fMonth, relDay, countdown, daysBetween, pct, cap, initials, nf, md } from './utils.js';
+import * as Sync from './sync.js';
+import { TEMPLATES, buildTemplate } from './templates.js';
 import { icon } from './icons.js';
 import { blobGet, blobSet, blobDel, blobKeys } from './db.js';
 import * as C from './core.js';
@@ -12,7 +14,7 @@ const NAV = [
   ['today', "Aujourd'hui", 'home'], ['tasks', 'Tâches', 'check'], ['agenda', 'Agenda', 'calendar'],
   ['vision', 'Vision board', 'image'], ['goals', 'Objectifs', 'target'], ['projects', 'Projets', 'folder'],
   ['journal', 'Journal', 'book'], ['people', 'Personnes', 'users'], ['habits', 'Habitudes', 'repeat'],
-  ['reports', 'Rapports', 'chart'], ['settings', 'Réglages', 'settings'],
+  ['reports', 'Rapports', 'chart'], ['templates', 'Modèles', 'sparkles'], ['guide', "Mode d'emploi", 'help'], ['settings', 'Réglages', 'settings'],
 ];
 function route() { const [n, q] = location.hash.replace(/^#\/?/, '').split('?'); return { name: n || 'today', params: Object.fromEntries(new URLSearchParams(q || '')) }; }
 let lastRoute = '';
@@ -73,7 +75,7 @@ function personItem(p) {
 }
 function journalItem(j) {
   const T = JTYPES[j.type] || JTYPES.note;
-  return `<article class="jitem" data-act="editJournal" data-id="${j.id}"><div class="jicon" style="color:${T.color};background:color-mix(in srgb, ${T.color} 12%, transparent)">${icon(T.icon, 16)}</div><div class="item-main"><div class="meta"><b style="color:${T.color}">${T.label}</b><span>${relDay(j.date)}</span></div>${j.type === 'resume' ? `<pre class="report mini">${esc(j.text)}</pre>` : `<p>${esc(j.text).replace(/\n/g, '<br>')}</p>`}${j.audioId ? `<audio controls preload="none" data-audio="${j.audioId}" data-stop></audio>` : ''}</div></article>`;
+  return `<article class="jitem" data-act="editJournal" data-id="${j.id}"><div class="jicon" style="color:${T.color};background:color-mix(in srgb, ${T.color} 12%, transparent)">${icon(T.icon, 16)}</div><div class="item-main"><div class="meta"><b style="color:${T.color}">${T.label}</b><span>${relDay(j.date)}</span></div>${j.type === 'resume' ? `<pre class="report mini">${esc(j.text)}</pre>` : j.type === 'ia' ? `<div class="md mini">${md(j.text)}</div>` : `<p>${esc(j.text).replace(/\n/g, '<br>')}</p>`}${j.audioId ? `<audio controls preload="none" data-audio="${j.audioId}" data-stop></audio>` : ''}</div></article>`;
 }
 function visionCard(v) {
   const a = C.area(v.area), pr = C.visionProgress(v);
@@ -246,17 +248,17 @@ VIEWS.agenda = () => {
 
 VIEWS.journal = () => {
   const s = S();
-  const types = Object.entries(JTYPES).filter(([k]) => k !== 'resume');
+  const types = Object.entries(JTYPES).filter(([k]) => !['resume', 'ia'].includes(k));
   const list = s.journal.filter((j) => ui.jFilter === 'all' || j.type === ui.jFilter || (ui.jFilter === 'lessons' && ['erreur', 'echec', 'difficulte', 'lecon'].includes(j.type)) || (ui.jFilter === 'doubts' && ['doute', 'question'].includes(j.type)));
   const groups = {};
   list.slice(0, 200).forEach((j) => (groups[j.date] = groups[j.date] || []).push(j));
-  return `${head('Journal', 'Victoires, erreurs, échecs, difficultés, doutes, questions, leçons.')}
+  return `${head('Journal', 'Victoires, erreurs, échecs, difficultés, doutes, questions, leçons.', `<button class="btn ghost" data-act="aiAnalyze">${icon('sparkles', 18)}<span class="hide-sm">Analyse IA</span></button>`)}
   <section class="card composer">
     <div class="chips scroll">${types.map(([k, t]) => `<button class="chip ${ui.jType === k ? 'on' : ''}" data-act="seg" data-k="jType" data-v="${k}" style="--c:${t.color}">${icon(t.icon, 14)}${t.label}</button>`).join('')}</div>
     <form data-journal><div class="ta-wrap"><textarea id="jtext" name="text" rows="3" placeholder="${{ victoire: 'Qu’as-tu accompli ?', erreur: 'Quelle erreur, et que ferais-tu différemment ?', echec: 'Qu’est-ce qui n’a pas marché ? Pourquoi ?', difficulte: 'Quel obstacle rencontres-tu ?', doute: 'Qu’est-ce qui te fait douter ?', question: 'Quelle question te travaille ?', lecon: 'Quelle leçon retiens-tu ?', idee: 'Note ton idée…', gratitude: 'Pour quoi es-tu reconnaissant ?' }[ui.jType] || 'Écris librement…'}"></textarea></div>
     <div class="btns"><button type="button" class="btn ghost" data-act="dictate" data-target="jtext">${icon('mic', 18)} Dicter</button><button type="button" class="btn ghost" data-act="recordAudio">${icon('rec', 14)} Mémo audio</button><span class="sp"></span><button class="btn primary">Enregistrer</button></div></form>
   </section>
-  <div class="chips scroll">${[['all', 'Tout'], ['victoire', 'Victoires'], ['lessons', 'Erreurs & leçons'], ['doubts', 'Doutes & questions'], ['idee', 'Idées'], ['resume', 'Résumés auto']].map(([k, l]) => `<button class="chip ${ui.jFilter === k ? 'on' : ''}" data-act="seg" data-k="jFilter" data-v="${k}">${l}</button>`).join('')}</div>
+  <div class="chips scroll">${[['all', 'Tout'], ['victoire', 'Victoires'], ['lessons', 'Erreurs & leçons'], ['doubts', 'Doutes & questions'], ['idee', 'Idées'], ['resume', 'Résumés auto'], ['ia', 'Analyses IA']].map(([k, l]) => `<button class="chip ${ui.jFilter === k ? 'on' : ''}" data-act="seg" data-k="jFilter" data-v="${k}">${l}</button>`).join('')}</div>
   ${Object.keys(groups).length ? Object.entries(groups).map(([d, js]) => `<section class="group"><h3 class="gh">${relDay(d)}</h3><div class="card flush">${js.map(journalItem).join('')}</div></section>`).join('') : empty('book', 'Journal vide', 'Écris ou dicte ta première entrée.')}`;
 };
 
@@ -292,6 +294,7 @@ VIEWS.reports = ({ k }) => {
     <section class="card"><pre class="report">${esc(r.text)}</pre>
     <div class="btns"><button class="btn primary" data-act="sendReport" data-k="${ui.rKind}" data-to="wa">${icon('wa', 18)} WhatsApp</button><button class="btn ghost" data-act="sendReport" data-k="${ui.rKind}" data-to="share">${icon('share', 18)} Partager</button><button class="btn ghost" data-act="sendReport" data-k="${ui.rKind}" data-to="mail">${icon('mail', 18)} E-mail</button><button class="btn ghost" data-act="sendReport" data-k="${ui.rKind}" data-to="copy">${icon('copy', 18)} Copier</button>${s.profile.webhook ? `<button class="btn ghost" data-act="sendReport" data-k="${ui.rKind}" data-to="hook">${icon('zap', 18)} Automatisation</button>` : ''}</div></section>
     <div>
+      ${aiCard()}
       <section class="card"><div class="card-h"><h2>14 derniers jours</h2><span class="muted small">tâches terminées</span></div>${chart14()}</section>
       <section class="card"><div class="card-h"><h2>Succès</h2></div><div class="badges">${C.badges().map((b) => `<div class="badge ${b.ok ? 'ok' : ''}" title="${b.desc}">${icon('trophy', 18)}<b>${b.label}</b><small>${b.desc}</small></div>`).join('')}</div></section>
     </div>
@@ -337,16 +340,83 @@ VIEWS.settings = () => {
     ${`<div class="seg sm">${[['auto', 'Auto'], ['light', 'Clair'], ['dark', 'Sombre']].map(([v, l]) => `<label class="${p.theme === v ? 'on' : ''}"><input type="radio" name="theme" value="${v}" ${p.theme === v ? 'checked' : ''} hidden>${l}</label>`).join('')}</div>`}
     <div class="form-actions"><span class="sp"></span><button class="btn primary">Enregistrer</button></div>
   </form>
+  ${syncCard()}
   <section class="card"><h2>Connexions</h2>
-    <div class="conn"><div>${icon('bell')}<div><b>Notifications</b><small>${perm === 'granted' ? 'Activées' : perm === 'denied' ? 'Bloquées dans le navigateur' : perm === 'unsupported' ? 'Non supportées ici' : 'Désactivées'}</small></div></div><button class="btn ghost sm" data-act="enableNotif">${perm === 'granted' ? 'Tester' : 'Activer'}</button></div>
+    <div class="conn"><div>${icon('bell')}<div><b>Notifications</b><small>${perm === 'granted' ? (Sync.enabled() ? 'Activées · rappels même app fermée' : 'Activées (app ouverte) · active la synchro pour l’app fermée') : perm === 'denied' ? 'Bloquées dans le navigateur' : perm === 'unsupported' ? 'Non supportées ici' : 'Désactivées'}</small></div></div><button class="btn ghost sm" data-act="enableNotif">${perm === 'granted' ? 'Tester' : 'Activer'}</button></div>
     <div class="conn"><div>${icon('zap')}<div><b>Webhook</b><small>${p.webhook ? 'Configuré' : 'Non configuré'}</small></div></div><button class="btn ghost sm" data-act="testHook" ${p.webhook ? '' : 'disabled'}>Tester</button></div>
     <div class="conn"><div>${icon('calendar')}<div><b>Calendrier du téléphone</b><small>Export .ics avec alarmes natives</small></div></div><button class="btn ghost sm" data-act="exportICS">Exporter</button></div>
     <div class="conn"><div>${icon('download')}<div><b>Installer l’application</b><small>Écran d’accueil téléphone & ordinateur</small></div></div><button class="btn ghost sm" data-act="install">Installer</button></div>
   </section>
-  <section class="card"><h2>Données</h2><p class="muted small">Tes données restent sur cet appareil (hors ligne, privé). Sauvegarde régulièrement pour les transférer vers un autre appareil.</p>
+  <section class="card"><h2>Données</h2><p class="muted small">Tes données sont stockées sur cet appareil (fonctionne hors ligne)${Sync.enabled() ? ' et synchronisées en ligne' : ''}. La sauvegarde JSON reste utile comme archive.</p>
     <div class="btns"><button class="btn ghost" data-act="backup">${icon('download', 18)} Sauvegarder</button><label class="btn ghost">${icon('upload', 18)} Restaurer<input type="file" accept="application/json" hidden data-change="restore"></label><button class="btn ghost" data-act="loadDemo">${icon('sparkles', 18)} Charger l’exemple</button><button class="btn ghost danger" data-act="reset">${icon('trash', 18)} Tout effacer</button></div>
   </section>`;
 };
+
+/* ================= Synchro, IA, modèles, mode d'emploi ================= */
+function syncLabel() {
+  const st = Sync.status;
+  return { ok: `À jour${st.at ? ' · ' + st.at.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : ''}`, sync: 'Synchronisation…', error: 'Hors ligne ou erreur — nouvel essai automatique', off: 'Inactive' }[st.state];
+}
+function syncCard() {
+  if (!Sync.enabled()) return `<section class="card"><h2>${icon('refresh', 18)} Synchronisation multi-appareils</h2>
+    <p class="muted small">Mêmes données sur téléphone et ordinateur, en temps réel. Active-la aussi pour : rappels <b>même application fermée</b>, <b>bot WhatsApp</b> et <b>analyse IA</b> du journal.</p>
+    <div class="btns"><button class="btn primary" data-act="syncCreate">${icon('plus', 18)} Activer sur cet appareil</button><button class="btn ghost" data-act="syncJoin">${icon('link', 18)} J’ai déjà une clé</button></div></section>`;
+  const lbl = syncLabel();
+  return `<section class="card"><h2>${icon('refresh', 18)} Synchronisation</h2>
+    <div class="conn"><div>${icon('check')}<div><b>Active</b><small id="syncState">${lbl}</small></div></div><button class="btn ghost sm" data-act="syncNow">Synchroniser</button></div>
+    <div class="field"><label class="fl">Clé secrète de ton espace</label><div class="keybox"><code>${esc(Sync.key())}</code><button class="icon-btn" data-act="syncCopy" aria-label="Copier">${icon('copy', 16)}</button></div><small class="muted">Garde-la privée : elle donne accès à toutes tes données. Sur ton autre appareil : Réglages → « J’ai déjà une clé », ou ouvre le lien d’appairage.</small></div>
+    <div class="btns"><button class="btn ghost" data-act="syncLink">${icon('copy', 18)} Copier le lien d’appairage</button><a class="btn ghost" target="_blank" rel="noopener" href="${C.waLink('Lien d’appairage Horizon (privé) : ' + Sync.pairLink())}">${icon('wa', 18)} M’envoyer le lien</a><button class="btn ghost danger" data-act="syncOff">Désactiver ici</button></div>
+    <h3 class="gh" style="margin-top:14px">Bot WhatsApp</h3>
+    <p class="muted small">Numéro associé : <b>${esc(S().profile.whatsapp || 'aucun — renseigne-le dans Profil')}</b>. Écris au numéro du bot : <code>ajoute Appeler Awa demain 10h</code>, <code>tâches</code>, <code>fait 2</code>, <code>idée …</code>, <code>résumé</code>, <code>aide</code>.</p></section>`;
+}
+function aiCard() {
+  return `<section class="card ai-card"><div class="card-h"><h2>${icon('sparkles', 18)} Analyse IA du journal</h2></div>
+    <p class="muted small">Erreurs qui reviennent, doutes en suspens, énergie, écarts avec tes objectifs et 5 recommandations concrètes pour la semaine.</p>
+    <div class="btns">${[[7, '7 jours'], [30, '30 jours'], [90, '3 mois']].map(([d, l], i) => `<button class="btn ${i === 1 ? 'primary' : 'ghost'} sm" data-act="aiAnalyze" data-days="${d}">${l}</button>`).join('')}</div></section>`;
+}
+
+VIEWS.templates = () => `${head('Modèles', 'Plans prêts à l’emploi : visions, objectifs, projets, tâches et habitudes, datés à partir d’aujourd’hui.')}
+  <div class="tpl-grid">${TEMPLATES.map((t) => `<article class="card tpl" style="--c:${t.color}" data-act="tplPreview" data-id="${t.id}"><div class="tpl-ic">${icon(t.icon, 20)}</div><h3>${esc(t.name)}</h3><p class="muted small">${esc(t.desc)}</p><div class="meta">${[['visions', 'visions'], ['goals', 'objectifs'], ['projects', 'projets'], ['tasks', 'tâches'], ['habits', 'habitudes']].filter(([k]) => t.counts[k]).map(([k, l]) => `<span>${t.counts[k]} ${l}</span>`).join('')}</div></article>`).join('')}</div>
+  <section class="card"><p class="muted small">Un modèle <b>s’ajoute</b> à tes données (rien n’est effacé). Tu peux en combiner plusieurs, puis modifier ou supprimer chaque élément.</p></section>`;
+
+let guideHtml = null;
+VIEWS.guide = () => {
+  if (guideHtml === null) { guideHtml = ''; fetch('GUIDE.md').then((r) => r.text()).then((t) => { guideHtml = md(t); render(); }).catch(() => { guideHtml = '<p>Mode d’emploi indisponible hors ligne.</p>'; render(); }); }
+  const toc = guideHtml ? [...guideHtml.matchAll(/<h3 id="(md-\d+)">(.*?)<\/h3>/g)].map(([, id, t]) => `<a class="chip" href="javascript:void 0" data-act="mdJump" data-id="${id}">${t.replace(/<[^>]+>/g, '')}</a>`).join('') : '';
+  return `${head("Mode d'emploi", 'Tout pour bien démarrer et aller loin.')}
+  ${toc ? `<div class="chips scroll">${toc}</div>` : ''}
+  <article class="card md">${guideHtml || '<p class="muted">Chargement…</p>'}</article>`;
+};
+function tplPreview(t) {
+  const D = t.data, L = (arr, f) => (arr || []).map((x) => `<li>${f(x)}</li>`).join('');
+  openSheet(esc(t.name), `<p class="muted">${esc(t.desc)}</p><div class="md">
+    ${D.visions?.length ? `<h4>Visions</h4><ul>${L(D.visions, (v) => esc(v.title))}</ul>` : ''}
+    ${D.goals?.length ? `<h4>Objectifs</h4><ul>${L(D.goals, (g) => `${esc(g.title)} <span class="muted">· ${{ year: 'année', month: 'mois', week: 'semaine' }[g.horizon]}</span>`)}</ul>` : ''}
+    ${D.projects?.length ? `<h4>Projets</h4><ul>${L(D.projects, (p) => esc(p.title))}</ul>` : ''}
+    ${D.tasks?.length ? `<h4>Tâches (${D.tasks.length})</h4><ul>${L(D.tasks.slice(0, 8), (x) => esc(x.title) + (x.recur && x.recur !== 'none' ? ' <span class="muted">· récurrente</span>' : ''))}${D.tasks.length > 8 ? '<li class="muted">…</li>' : ''}</ul>` : ''}
+    ${D.habits?.length ? `<h4>Habitudes</h4><ul>${L(D.habits, (h) => esc(h.title))}</ul>` : ''}</div>
+    <div class="form-actions"><span class="sp"></span><button class="btn ghost" data-act="closeSheet">Fermer</button><button class="btn primary" data-act="tplApply" data-id="${t.id}">${icon('plus', 18)} Appliquer ce modèle</button></div>`, { wide: true });
+}
+function applyTemplate(id) {
+  const out = buildTemplate(id); if (!out) return false;
+  for (const [k, v] of Object.entries(out)) S()[k] = [...v, ...S()[k]];
+  return true;
+}
+let lastAI = null;
+function showAI(res) {
+  lastAI = res;
+  openSheet('Analyse IA', `<p class="muted small">Période : ${fDay(res.from)} → ${fDay(res.to)}</p><div class="md">${md(res.text)}</div>
+    <div class="form-actions"><button class="btn ghost" data-act="aiCopy">${icon('copy', 18)} Copier</button><a class="btn ghost" target="_blank" rel="noopener" href="${C.waLink(res.text.slice(0, 3500))}">${icon('wa', 18)} WhatsApp</a><span class="sp"></span><button class="btn primary" data-act="aiSave">Enregistrer dans le journal</button></div>`, { wide: true });
+}
+async function askKey() {
+  openSheet('Rejoindre mon espace', `<form class="form" id="joinForm"><div class="field"><label class="fl">Clé secrète</label><input name="k" required autocomplete="off" autocapitalize="characters" placeholder="XXXXX-XXXXX-XXXXX-XXXXX-XXXXX-XXXXX"></div><p class="muted small">Les données de cet appareil seront fusionnées avec celles de l’espace.</p><div class="form-actions"><span class="sp"></span><button class="btn primary">Connecter</button></div></form>`, { focus: true });
+  $('#joinForm').onsubmit = (e) => { e.preventDefault(); joinSpace(new FormData(e.target).get('k')); };
+}
+async function joinSpace(k) {
+  toast('Connexion…');
+  try { await Sync.enable(k); closeSheet(); toast('Synchronisation active'); location.hash = '#/settings'; render(); }
+  catch (e) { toast('Échec : ' + e.message); }
+}
 
 /* ================= Feuilles & formulaires ================= */
 function openSheet(title, body, { focus = false, wide = false } = {}) {
@@ -622,7 +692,7 @@ const A = {
   enableNotif: async () => {
     if (!('Notification' in window)) return toast('Notifications non supportées. Sur iPhone : installe l’app sur l’écran d’accueil.');
     const p = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
-    if (p === 'granted') { C.notify('Horizon est connecté', 'Tu recevras tes rappels, brief du matin et résumé du soir.'); toast('Notifications actives'); }
+    if (p === 'granted') { C.notify('Horizon est connecté', 'Tu recevras tes rappels, brief du matin et résumé du soir.'); toast('Notifications actives'); if (Sync.enabled()) Sync.subscribePush().then(() => toast('Rappels actifs même app fermée')).catch((e) => toast(e.message)); }
     render();
   },
   testHook: async () => toast((await C.postWebhook('test', { text: 'Test de connexion Horizon ✅' })) ? 'Requête envoyée — vérifie ton scénario' : 'Échec d’envoi'),
@@ -633,6 +703,22 @@ const A = {
     download(`horizon-sauvegarde-${ymd()}.json`, JSON.stringify({ state: S(), blobs }), 'application/json');
   },
   loadDemo: () => { if (S().tasks.length && !confirm('Ajouter les données d’exemple à tes données actuelles ?')) return; const d = C.seedDemo(); for (const k of ['visions', 'goals', 'projects', 'people', 'tasks', 'events', 'journal', 'habits']) S()[k] = [...d[k], ...S()[k]]; S().xp += d.xp; S().onboarded = true; C.commit(); location.hash = '#/today'; toast('Exemple chargé'); },
+  syncCreate: async () => { toast('Création de ton espace…'); try { await Sync.enable(Sync.newKey()); toast('Synchronisation active'); render(); } catch (e) { toast('Échec : ' + e.message); } },
+  syncJoin: () => askKey(),
+  syncNow: () => Sync.syncNow().then(() => { render(); toast(Sync.status.state === 'ok' ? 'À jour' : 'Synchro impossible pour l’instant'); }),
+  syncCopy: () => copy(Sync.key()),
+  syncLink: () => copy(Sync.pairLink()),
+  syncOff: async () => { if (!confirm('Désactiver la synchronisation sur cet appareil ? Les données locales sont conservées.')) return; await Sync.disable(); render(); },
+  aiAnalyze: async (d, el) => {
+    if (!Sync.enabled()) { toast('Active la synchronisation (Réglages) pour l’analyse IA'); location.hash = '#/settings'; return; }
+    const lbl = el.innerHTML; el.disabled = true; el.innerHTML = 'Analyse en cours…';
+    try { showAI(await Sync.analyze(+d.days || 30)); } catch (e) { toast(e.message); } finally { el.disabled = false; el.innerHTML = lbl; }
+  },
+  aiCopy: () => lastAI && copy(lastAI.text),
+  aiSave: () => { if (!lastAI) return; S().journal.unshift({ id: uid(), type: 'ia', date: ymd(), text: lastAI.text, created: new Date().toISOString() }); C.commit(); closeSheet(); toast('Analyse enregistrée dans le journal'); },
+  tplPreview: (d) => tplPreview(TEMPLATES.find((t) => t.id === d.id)),
+  tplApply: (d) => { if (applyTemplate(d.id)) { S().onboarded = true; C.addXP(10); C.commit(); closeSheet(); location.hash = '#/today'; toast('Modèle appliqué'); } },
+  mdJump: (d) => document.getElementById(d.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
   reset: () => { if (confirm('Effacer TOUTES les données de cet appareil ?') && confirm('Vraiment ? Cette action est irréversible.')) { C.replaceState({}); location.hash = '#/today'; setTimeout(onboarding, 200); } },
 };
 const CHANGES = {
@@ -681,6 +767,7 @@ function onSubmit(e) {
     P.autoWebhook = fd.get('autoWebhook') === 'on';
     P.theme = fd.get('theme') || 'auto';
     applyTheme(); C.commit(); toast('Réglages enregistrés');
+    if (Sync.enabled()) Sync.linkWhatsApp(P.whatsapp).catch(() => {});
   } else if (f.matches('[data-review]')) {
     e.preventDefault();
     const k = f.dataset.review, key = f.dataset.key, fd = Object.fromEntries(new FormData(f));
@@ -708,13 +795,15 @@ function onboarding() {
   openSheet('Bienvenue sur Horizon', `<div class="onb"><p>Ton système de vie : <b>vision board, objectifs, tâches, agenda, journal, réseau et rapports automatiques</b> — sur téléphone et ordinateur.</p>
   <form class="form" id="onbForm"><div class="row2"><div class="field"><label class="fl">Ton prénom</label><input name="name" required></div><div class="field"><label class="fl">Mot de l’année</label><input name="word" placeholder="Discipline"></div></div>
   <div class="field"><label class="fl">Ton numéro WhatsApp (pour les rapports)</label><input name="whatsapp" type="tel" placeholder="+225 07 00 00 00 00"></div>
-  <label class="switch"><input type="checkbox" name="demo" checked><span></span> Démarrer avec un exemple (modifiable)</label>
+  <div class="field"><label class="fl">Point de départ</label><select name="start"><option value="demo">Exemple complet (à adapter)</option><option value="">Vide — je pars de zéro</option>${TEMPLATES.map((t) => `<option value="tpl:${t.id}">Modèle : ${esc(t.name)}</option>`).join('')}</select></div>
+  <p class="small"><a href="javascript:void 0" data-act="syncJoin">J’utilise déjà Horizon sur un autre appareil →</a></p>
   <div class="form-actions"><span class="sp"></span><button class="btn primary">Commencer</button></div></form></div>`);
   $('#onbForm').onsubmit = async (e) => {
     e.preventDefault();
     const fd = new FormData(e.target);
     Object.assign(S().profile, { name: fd.get('name').trim(), word: fd.get('word').trim(), whatsapp: fd.get('whatsapp').trim() });
-    if (fd.get('demo')) { const d = C.seedDemo(); Object.assign(S(), d); }
+    const st = fd.get('start') || '';
+    if (st === 'demo') { const d = C.seedDemo(); Object.assign(S(), d); } else if (st.startsWith('tpl:')) applyTemplate(st.slice(4));
     S().onboarded = true; C.commit(); closeSheet();
     if ('Notification' in window && Notification.permission === 'default') setTimeout(() => A.enableNotif(), 500);
   };
@@ -744,7 +833,10 @@ async function init() {
   });
   window.addEventListener('hashchange', () => { closeSheet(); render(); });
   render(); sideLevel();
-  if (!S().onboarded) onboarding();
+  await Sync.init({ onStatus: () => { const el = $('#syncState'); if (el) el.textContent = syncLabel(); }, onFiles: () => { urlCache.clear(); render(); } }).catch(() => {});
+  const pair = route().params.sync;
+  if (pair && pair !== Sync.key()) { history.replaceState(null, '', '#/settings'); if (confirm('Connecter cet appareil à ton espace Horizon synchronisé ?')) await joinSpace(pair); else if (!S().onboarded) onboarding(); }
+  else if (!S().onboarded) onboarding();
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
   const tick = () => C.runAutomations({ toast });
   tick(); setInterval(tick, 60_000);

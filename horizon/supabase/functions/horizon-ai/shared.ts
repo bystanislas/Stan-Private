@@ -1,0 +1,137 @@
+// Logique serveur partagée des Edge Functions Horizon.
+// Source unique : copiée en `shared.ts` dans chaque fonction par scripts/sync-shared.sh.
+import { createClient } from "npm:@supabase/supabase-js@2.49.4";
+
+export const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
+  auth: { persistSession: false },
+});
+
+export const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+};
+export const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
+
+export async function config(k: string): Promise<string | null> {
+  const { data } = await admin.from("horizon_config").select("v").eq("k", k).maybeSingle();
+  return data?.v ?? null;
+}
+
+export async function sha256Hex(s: string) {
+  const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
+  return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
+}
+export const keyHash = (key: string) => sha256Hex("horizon:" + key);
+
+// deno-lint-ignore no-explicit-any
+export type State = any;
+export interface Space { id: string; key_hash: string; state: State; version: number; tz: string }
+
+export async function spaceByKey(key: string): Promise<Space | null> {
+  if (!key || key.length < 24) return null;
+  const { data } = await admin.from("horizon_spaces").select("id,key_hash,state,version,tz").eq("key_hash", await keyHash(key)).maybeSingle();
+  return data as Space | null;
+}
+
+/** Modifie l'état d'un espace avec verrou optimiste, puis prévient les appareils connectés. */
+export async function mutate(spaceId: string, fn: (s: State) => void) {
+  for (let i = 0; i < 4; i++) {
+    const { data: sp } = await admin.from("horizon_spaces").select("state,version,key_hash").eq("id", spaceId).single();
+    const s = sp!.state || {};
+    fn(s);
+    const { data: upd } = await admin.from("horizon_spaces")
+      .update({ state: s, version: sp!.version + 1, updated_at: new Date().toISOString() })
+      .eq("id", spaceId).eq("version", sp!.version).select("version");
+    if (upd && upd.length) { await broadcast(sp!.key_hash, upd[0].version); return s; }
+  }
+  throw new Error("conflict");
+}
+
+export async function broadcast(hash: string, version: number) {
+  try {
+    await fetch(Deno.env.get("SUPABASE_URL") + "/realtime/v1/api/broadcast", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", apikey: Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, Authorization: "Bearer " + Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") },
+      body: JSON.stringify({ messages: [{ topic: "hz-" + hash.slice(0, 32), event: "updated", payload: { version } }] }),
+    });
+  } catch { /* non bloquant */ }
+}
+
+/* ---------- Dates dans le fuseau de l'utilisateur ---------- */
+export function localNow(tz: string, d = new Date()) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: tz || "UTC", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23", weekday: "short" })
+    .formatToParts(d).map((x) => [x.type, x.value]));
+  return { date: `${p.year}-${p.month}-${p.day}`, h: +p.hour, m: +p.minute, min: +p.hour * 60 + +p.minute, wd: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(p.weekday) };
+}
+const pad = (n: number) => String(n).padStart(2, "0");
+export function addDaysStr(date: string, n: number) {
+  const [y, m, d] = date.split("-").map(Number);
+  const x = new Date(Date.UTC(y, m - 1, d + n));
+  return `${x.getUTCFullYear()}-${pad(x.getUTCMonth() + 1)}-${pad(x.getUTCDate())}`;
+}
+export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+
+/* ---------- Saisie naturelle (port de core.js parseQuick) ---------- */
+const DAYS = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
+export function parseQuick(text: string, s: State, today: string, wd: number) {
+  let t = " " + text + " ", due: string | null = null, time: string | null = null, priority = 1, projectId = "", recur = "none";
+  const rx = (re: RegExp, fn: (...m: string[]) => void) => { t = t.replace(re, (...m: string[]) => { fn(...m); return " "; }); };
+  rx(/\s(!{1,2})(?=\s)/, (_m, b) => (priority = b.length + 1));
+  rx(/\s#(\S+)/, (_m, p) => { const pr = (s.projects || []).find((x: State) => x.title.toLowerCase().replace(/\s+/g, "").startsWith(p.toLowerCase())); if (pr) projectId = pr.id; });
+  rx(/\s(chaque jour|tous les jours|quotidien(?:ne)?)(?=\s)/i, () => (recur = "daily"));
+  rx(/\s(chaque semaine|toutes les semaines|hebdo(?:madaire)?)(?=\s)/i, () => (recur = "weekly"));
+  rx(/\s(chaque mois|tous les mois|mensuel(?:le)?)(?=\s)/i, () => (recur = "monthly"));
+  rx(/\s(?:à\s)?(\d{1,2})(?:h|:)(\d{2})?(?=\s)/i, (_m, h, mi) => { if (+h < 24) time = `${pad(+h)}:${mi || "00"}`; });
+  rx(/\saujourd'?hui(?=\s)/i, () => (due = today));
+  rx(/\sapr[eè]s-demain(?=\s)/i, () => (due = addDaysStr(today, 2)));
+  rx(/\sdemain(?=\s)/i, () => (due = addDaysStr(today, 1)));
+  rx(new RegExp("\\s(?:ce\\s|le\\s)?(" + DAYS.join("|") + ")(?:\\sprochain)?(?=\\s)", "i"), (_m, d) => {
+    due = addDaysStr(today, (DAYS.indexOf(d.toLowerCase()) - wd + 7) % 7 || 7);
+  });
+  rx(/\s(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?(?=\s)/, (_m, d, mo, y) => {
+    const yy = y ? (+y < 100 ? 2000 + +y : +y) : +today.slice(0, 4);
+    let c = `${yy}-${pad(+mo)}-${pad(+d)}`;
+    if (!y && c < today) c = `${yy + 1}-${pad(+mo)}-${pad(+d)}`;
+    due = c;
+  });
+  if (time && !due) due = today;
+  return { title: t.replace(/\s+/g, " ").trim(), due: due || today, time: time || "", priority, projectId, recur };
+}
+
+/* ---------- Résumé du jour (texte WhatsApp) ---------- */
+export function dailySummary(s: State, today: string) {
+  const tasks = s.tasks || [];
+  const done = tasks.filter((t: State) => t.done && t.doneAt && t.doneAt.slice(0, 10) === today);
+  const planned = tasks.filter((t: State) => t.due === today);
+  const late = tasks.filter((t: State) => !t.done && t.due && t.due < today);
+  const tomorrow = tasks.filter((t: State) => !t.done && t.due === addDaysStr(today, 1));
+  const jr = (s.journal || []).filter((j: State) => j.date === today && j.type !== "resume");
+  const L = [`*HORIZON — Résumé du ${today.split("-").reverse().join("/")}*`, ""];
+  L.push(`✅ ${done.length} accomplie(s) · ${planned.filter((t: State) => t.done).length}/${planned.length} planifiées`);
+  if (jr.length) L.push(`📝 ${jr.length} entrée(s) de journal`);
+  if (done.length) { L.push("", "*Accomplissements*"); done.slice(0, 10).forEach((t: State) => L.push("• " + t.title)); }
+  if (late.length) { L.push("", `*En retard (${late.length})*`); late.slice(0, 5).forEach((t: State) => L.push("• " + t.title)); }
+  if (tomorrow.length) { L.push("", "*Demain*"); tomorrow.slice(0, 6).forEach((t: State) => L.push(`• ${t.title}${t.time ? " " + t.time : ""}`)); }
+  return L.join("\n");
+}
+
+/* ---------- WhatsApp Cloud API ---------- */
+export async function waSend(to: string, body: string) {
+  const token = Deno.env.get("WA_TOKEN"), phoneId = Deno.env.get("WA_PHONE_ID");
+  if (!token || !phoneId) return false;
+  const r = await fetch(`https://graph.facebook.com/v21.0/${phoneId}/messages`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ messaging_product: "whatsapp", to, type: "text", text: { body: body.slice(0, 4000) } }),
+  });
+  if (!r.ok) console.error("wa send", r.status, await r.text());
+  return r.ok;
+}
+
+/** Ajoute une clé de déduplication ; renvoie true si elle n'existait pas encore. */
+export async function once(spaceId: string, k: string) {
+  const { error } = await admin.from("horizon_push_log").insert({ space_id: spaceId, k });
+  return !error;
+}

@@ -26,6 +26,7 @@ export const JTYPES = {
   idee: { label: 'Idée', icon: 'sparkles', color: '#0891B2' },
   gratitude: { label: 'Gratitude', icon: 'heart', color: '#DB2777' },
   resume: { label: 'Résumé auto', icon: 'sparkles', color: '#0F3D33' },
+  ia: { label: 'Analyse IA', icon: 'sparkles', color: '#7C3AED' },
 };
 
 const DEFAULT = () => ({
@@ -399,7 +400,7 @@ export function runAutomations(hooks = {}) {
     const todays = S.tasks.filter((t) => !t.done && t.due && t.due <= today);
     const ev = S.events.filter((e) => e.date === today);
     const fol = S.people.filter((p) => p.nextFollow && p.nextFollow <= today);
-    notify('Ton plan du jour', `${todays.length} tâche(s), ${ev.length} rendez-vous${fol.length ? `, ${fol.length} relance(s)` : ''}. Concentre-toi sur l’essentiel.`, './#/today', 'morning');
+    notify('Ton plan du jour', `${todays.length} tâche(s), ${ev.length} rendez-vous${fol.length ? `, ${fol.length} relance(s)` : ''}. Concentre-toi sur l’essentiel.`, './#/today', `m:${today}`);
     m.morningDone = today; changed = true;
   }
   // Résumé automatique du soir
@@ -408,7 +409,7 @@ export function runAutomations(hooks = {}) {
     archiveReport(r);
     S.journal.unshift({ id: uid(), type: 'resume', date: today, text: r.text, created: now.toISOString() });
     if (P.autoWebhook) postWebhook('daily_summary', { title: r.title, text: r.text });
-    notify('Résumé du jour prêt', `${r.stats.accomplished.length} accomplissement(s) · score ${r.stats.score}/100. Touchez pour l’envoyer sur WhatsApp.`, './#/reports?k=day', 'summary');
+    notify('Résumé du jour prêt', `${r.stats.accomplished.length} accomplissement(s) · score ${r.stats.score}/100. Touchez pour l’envoyer sur WhatsApp.`, './#/reports?k=day', `s:${today}`);
     m.summaryDone = today; changed = true;
   }
   // Rappels de tâches / rendez-vous à l'heure
@@ -424,7 +425,7 @@ export function runAutomations(hooks = {}) {
     const at = h * 60 + mi - lead;
     if (nowMin >= at && nowMin <= h * 60 + mi + 30 && !m.notified[today][it.k]) {
       m.notified[today][it.k] = 1;
-      notify(`Rappel · ${it.time}`, it.title, it.url, it.k);
+      notify(`Rappel · ${it.time}`, it.title, it.url, `${it.k[0]}:${it.k.slice(1)}:${today}`); // même tag que le push serveur → pas de doublon
       hooks.toast?.(`Rappel ${it.time} — ${it.title}`);
       changed = true;
     }
