@@ -71,26 +71,39 @@ export function addDaysStr(date: string, n: number) {
   const x = new Date(Date.UTC(y, m - 1, d + n));
   return `${x.getUTCFullYear()}-${pad(x.getUTCMonth() + 1)}-${pad(x.getUTCDate())}`;
 }
+/* ---------- Langue (profile.lang : "fr" | "en") ---------- */
+export type Lang = "fr" | "en";
+export const langOf = (s: State, override?: unknown): Lang => (override === "en" || override === "fr" ? override : s?.profile?.lang === "en" ? "en" : "fr");
+export const tl = (lang: Lang, fr: string, en: string) => (lang === "en" ? en : fr);
+/** Date lisible : 17/12 (fr) ou 12/17 (en). */
+export const shortDate = (lang: Lang, d: string) => { const [, m, j] = d.split("-"); return lang === "en" ? `${m}/${j}` : `${j}/${m}`; };
+
 export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
-/* ---------- Saisie naturelle (port de core.js parseQuick) ---------- */
+/* ---------- Saisie naturelle FR/EN (port de core.js parseQuick) ---------- */
 const DAYS = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
+const DAYS_EN = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
 export function parseQuick(text: string, s: State, today: string, wd: number) {
   let t = " " + text + " ", due: string | null = null, time: string | null = null, priority = 1, projectId = "", recur = "none";
   const rx = (re: RegExp, fn: (...m: string[]) => void) => { t = t.replace(re, (...m: string[]) => { fn(...m); return " "; }); };
   rx(/\s(!{1,2})(?=\s)/, (_m, b) => (priority = b.length + 1));
   rx(/\s#(\S+)/, (_m, p) => { const pr = (s.projects || []).find((x: State) => x.title.toLowerCase().replace(/\s+/g, "").startsWith(p.toLowerCase())); if (pr) projectId = pr.id; });
-  rx(/\s(chaque jour|tous les jours|quotidien(?:ne)?)(?=\s)/i, () => (recur = "daily"));
-  rx(/\s(chaque semaine|toutes les semaines|hebdo(?:madaire)?)(?=\s)/i, () => (recur = "weekly"));
-  rx(/\s(chaque mois|tous les mois|mensuel(?:le)?)(?=\s)/i, () => (recur = "monthly"));
-  rx(/\s(?:à\s)?(\d{1,2})(?:h|:)(\d{2})?(?=\s)/i, (_m, h, mi) => { if (+h < 24) time = `${pad(+h)}:${mi || "00"}`; });
-  rx(/\saujourd'?hui(?=\s)/i, () => (due = today));
-  rx(/\sapr[eè]s-demain(?=\s)/i, () => (due = addDaysStr(today, 2)));
-  rx(/\sdemain(?=\s)/i, () => (due = addDaysStr(today, 1)));
-  rx(new RegExp("\\s(?:ce\\s|le\\s)?(" + DAYS.join("|") + ")(?:\\sprochain)?(?=\\s)", "i"), (_m, d) => {
-    due = addDaysStr(today, (DAYS.indexOf(d.toLowerCase()) - wd + 7) % 7 || 7);
+  rx(/\s(chaque jour|tous les jours|quotidien(?:ne)?|every day|daily)(?=\s)/i, () => (recur = "daily"));
+  rx(/\s(chaque semaine|toutes les semaines|hebdo(?:madaire)?|every week|weekly)(?=\s)/i, () => (recur = "weekly"));
+  rx(/\s(chaque mois|tous les mois|mensuel(?:le)?|every month|monthly)(?=\s)/i, () => (recur = "monthly"));
+  rx(/\s(?:at\s)?(\d{1,2})(?::(\d{2}))?\s?(am|pm)(?=\s)/i, (_m, h, mi, ap) => { let H = +h % 12; if (ap.toLowerCase() === "pm") H += 12; if (+h <= 12) time = `${pad(H)}:${mi || "00"}`; });
+  rx(/\s(?:à\s|at\s)?(\d{1,2})(?:h|:)(\d{2})?(?=\s)/i, (_m, h, mi) => { if (+h < 24) time = `${pad(+h)}:${mi || "00"}`; });
+  rx(/\s(?:aujourd'?hui|today|tonight)(?=\s)/i, () => (due = today));
+  rx(/\s(?:apr[eè]s-demain|the day after tomorrow|day after tomorrow)(?=\s)/i, () => (due = addDaysStr(today, 2)));
+  rx(/\s(?:demain|tomorrow)(?=\s)/i, () => (due = addDaysStr(today, 1)));
+  rx(/\s(?:next week|la semaine prochaine)(?=\s)/i, () => (due = addDaysStr(today, 7 - ((wd + 6) % 7))));
+  rx(new RegExp("\\s(?:ce\\s|le\\s|on\\s|this\\s|next\\s)?(" + DAYS.join("|") + "|" + DAYS_EN.join("|") + ")(?:\\sprochain)?(?=\\s)", "i"), (_m, d) => {
+    const k = d.toLowerCase(), i = DAYS.includes(k) ? DAYS.indexOf(k) : DAYS_EN.indexOf(k);
+    due = addDaysStr(today, (i - wd + 7) % 7 || 7);
   });
-  rx(/\s(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?(?=\s)/, (_m, d, mo, y) => {
+  const us = langOf(s) === "en";
+  rx(/\s(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?(?=\s)/, (_m, a1, a2, y) => {
+    const [d, mo] = us ? [a2, a1] : [a1, a2];
     const yy = y ? (+y < 100 ? 2000 + +y : +y) : +today.slice(0, 4);
     let c = `${yy}-${pad(+mo)}-${pad(+d)}`;
     if (!y && c < today) c = `${yy + 1}-${pad(+mo)}-${pad(+d)}`;
@@ -100,21 +113,22 @@ export function parseQuick(text: string, s: State, today: string, wd: number) {
   return { title: t.replace(/\s+/g, " ").trim(), due: due || today, time: time || "", priority, projectId, recur };
 }
 
-/* ---------- Résumé du jour (texte WhatsApp) ---------- */
+/* ---------- Résumé du jour (texte WhatsApp), dans la langue du profil ---------- */
 export function dailySummary(s: State, today: string) {
+  const lg = langOf(s), T = (fr: string, en: string) => tl(lg, fr, en);
   const tasks = s.tasks || [];
   const done = tasks.filter((t: State) => t.done && t.doneAt && t.doneAt.slice(0, 10) === today);
   const planned = tasks.filter((t: State) => t.due === today);
   const late = tasks.filter((t: State) => !t.done && t.due && t.due < today);
   const tomorrow = tasks.filter((t: State) => !t.done && t.due === addDaysStr(today, 1));
   const jr = (s.journal || []).filter((j: State) => j.date === today && j.type !== "resume");
-  const L = [`*HORIZON — Résumé du ${today.split("-").reverse().join("/")}*`, ""];
-  L.push(`✅ ${done.length} accomplie(s) · ${planned.filter((t: State) => t.done).length}/${planned.length} planifiées`);
-  if (jr.length) L.push(`📝 ${jr.length} entrée(s) de journal`);
-  if (done.length) { L.push("", "*Accomplissements*"); done.slice(0, 10).forEach((t: State) => L.push("• " + t.title)); }
-  if (late.length) { L.push("", `*En retard (${late.length})*`); late.slice(0, 5).forEach((t: State) => L.push("• " + t.title)); }
-  if (tomorrow.length) { L.push("", "*Demain*"); tomorrow.slice(0, 6).forEach((t: State) => L.push(`• ${t.title}${t.time ? " " + t.time : ""}`)); }
-  return L.join("\n");
+  const out = [T(`*HORIZON — Résumé du ${shortDate(lg, today)}*`, `*HORIZON — Summary for ${shortDate(lg, today)}*`), ""];
+  out.push(T(`✅ ${done.length} accomplie(s) · ${planned.filter((t: State) => t.done).length}/${planned.length} planifiées`, `✅ ${done.length} completed · ${planned.filter((t: State) => t.done).length}/${planned.length} planned`));
+  if (jr.length) out.push(T(`📝 ${jr.length} entrée(s) de journal`, `📝 ${jr.length} journal entr${jr.length > 1 ? "ies" : "y"}`));
+  if (done.length) { out.push("", T("*Accomplissements*", "*Accomplishments*")); done.slice(0, 10).forEach((t: State) => out.push("• " + t.title)); }
+  if (late.length) { out.push("", T(`*En retard (${late.length})*`, `*Overdue (${late.length})*`)); late.slice(0, 5).forEach((t: State) => out.push("• " + t.title)); }
+  if (tomorrow.length) { out.push("", T("*Demain*", "*Tomorrow*")); tomorrow.slice(0, 6).forEach((t: State) => out.push(`• ${t.title}${t.time ? " " + t.time : ""}`)); }
+  return out.join("\n");
 }
 
 /* ---------- WhatsApp Cloud API ---------- */

@@ -386,3 +386,9 @@ textarea { resize: vertical; }
 .typing span:nth-child(2) { animation-delay: .15s; } .typing span:nth-child(3) { animation-delay: .3s; }
 @keyframes jvb { 0%, 80%, 100% { opacity: .3; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-3px); } }
 .jv-composer textarea { min-height: 56px; }
+
+/* État des automatisations */
+.conn .st { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; flex: none; }
+.conn .st.ok { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); }
+.conn .st.ko { background: color-mix(in srgb, #C2410C 14%, transparent); color: #C2410C; }
+.conn .st.opt { background: var(--surface-2); color: var(--muted); }

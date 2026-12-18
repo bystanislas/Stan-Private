@@ -4,7 +4,7 @@ Horizon est ton système de pilotage personnel : tu **visualises** (vision board
 
 ## 1. Démarrer en 5 minutes
 
-1. Ouvre l'application et renseigne ton **prénom**, ton **mot de l'année** et ton **numéro WhatsApp**.
+1. Ouvre l'application, choisis ta **langue** (Français / English) et renseigne ton **prénom**, ton **mot de l'année** et ton **numéro WhatsApp**.
 2. Choisis un **modèle de départ** (Entrepreneur, Finances, Santé…) ou pars de zéro. Tout est modifiable ensuite.
 3. Va dans **Réglages → Synchronisation → Activer**, puis **Notifications → Activer** (rappels même app fermée).
 4. Ajoute **3 à 6 visions** sur ton Vision board (une par domaine de vie important).
@@ -74,6 +74,8 @@ Dans n'importe quel champ de capture, écris ta tâche en langage courant. Horiz
 - `Revue de trésorerie lundi 8h chaque semaine`
 - `Payer le loyer le 5 chaque mois !`
 - `Préparer le pitch 25/12 14h !! #levée`
+
+En anglais, Horizon comprend aussi `today`, `tomorrow`, `monday`, `next week`, `2pm`, `10:30am`, `every day` / `every week` / `every month` (dates au format `12/25` = mois/jour quand l'app est en anglais).
 
 Une heure sans date = aujourd'hui. Sans date du tout, depuis l'accueil = aujourd'hui ; depuis Tâches = « Boîte » (à planifier).
 
@@ -178,6 +180,9 @@ Active-les dans **Réglages → Notifications**. Tu recevras :
 ### Rappels même application fermée
 Active d'abord la **synchronisation** (section 13), puis **Réglages → Notifications → Activer** sur chaque appareil. Le serveur Horizon vérifie ton planning **chaque minute** et envoie les rappels, le brief du matin et le résumé du soir par notification push, même si l'app est fermée ou le téléphone verrouillé.
 
+### État des automatisations
+**Réglages → État des automatisations** montre en un coup d'œil ce qui tourne : synchronisation, rappels app fermée (nombre d'appareils abonnés), Jarvis, bot WhatsApp et résumé du soir, webhook, fuseau horaire. Chaque ligne indique quoi faire si quelque chose manque.
+
 Sans synchronisation, les notifications partent seulement quand Horizon est ouvert ou en arrière-plan récent. En complément, la synchronisation calendrier (section 8) ajoute des alarmes 100 % natives.
 
 ## 8. Synchroniser avec ton calendrier
@@ -206,7 +211,10 @@ Une fois la synchronisation active et ton numéro renseigné dans **Réglages �
 | `idée …`, `victoire …`, `erreur …`, `doute …`, `leçon …`, `question …`, `gratitude …` | ajoute une entrée au journal |
 | `résumé` | renvoie le résumé du jour |
 | **n'importe quelle question** (ou `jarvis …`) | **Jarvis** répond et peut agir : « décale mon RDV banque à vendredi 15h », « qu'est-ce que je dois prioriser ? » |
+| `english` / `français` | change la langue du bot **et** de l'app |
 | `aide` | rappelle les commandes |
+
+Le bot comprend aussi les commandes anglaises (`add`, `tasks`, `done 2`, `win …`, `summary`, `help`) et répond dans la langue de ton profil.
 
 Chaque soir à l'heure du résumé, le bot t'envoie aussi ton **résumé quotidien**. Tout apparaît en temps réel sur tes appareils, et la conversation Jarvis est la même dans l'app et sur WhatsApp.
 
@@ -319,6 +327,8 @@ Toute modification apparaît sur les autres appareils en **2 à 3 secondes**. Ho
 **Le bot WhatsApp ne me répond pas.** Vérifie que ton numéro dans Réglages correspond exactement au numéro qui écrit (indicatif inclus) et que la synchronisation est active, puis ré-enregistre les Réglages.
 
 **Jarvis répond « pas encore connecté ».** Le secret `ANANSE_TOKEN` n'est pas encore enregistré dans Supabase (voir README, section Backend).
+
+**Changer de langue ?** Réglages → Profil → **Langue · Language**, ou écris `english` / `français` au bot WhatsApp. La langue est synchronisée sur tous tes appareils ; les rapports, notifications, Jarvis et le bot suivent. Les contenus déjà saisis (titres de tâches, journal) ne sont pas traduits.
 
 **Comment repartir de zéro ?** Réglages → Tout effacer (double confirmation).
 

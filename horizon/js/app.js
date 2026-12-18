@@ -1,10 +1,11 @@
 // Interface : routeur, vues, formulaires, actions, voix, PWA.
-import { $, $$, uid, ymd, parseYmd, addDays, addMonths, startOfWeek, isoWeek, monthKey, esc, fDay, fShort, fLong, fMonth, relDay, countdown, daysBetween, pct, cap, initials, nf, md } from './utils.js';
+import { $, $$, uid, ymd, parseYmd, addDays, addMonths, startOfWeek, isoWeek, monthKey, esc, fDay, fShort, fLong, fMonth, relDay, countdown, daysBetween, pct, cap, initials, nf, md, weekdayInitials } from './utils.js';
 import * as Sync from './sync.js';
 import { TEMPLATES, buildTemplate } from './templates.js';
 import { icon } from './icons.js';
 import { blobGet, blobSet, blobDel, blobKeys } from './db.js';
 import * as C from './core.js';
+import { L as LL, tr, translateDom, setLang, getLang, detectLang, locale } from './i18n.js';
 const { AREAS, JTYPES } = C;
 
 const ui = { taskTab: 'today', goalH: 'month', goalRef: new Date(), projTab: 'doing', agRef: new Date(), agSel: ymd(), jFilter: 'all', jType: 'note', vArea: 'all', rKind: 'day', rRef: new Date(), pq: '' };
@@ -23,11 +24,12 @@ function render() {
   const view = VIEWS[name] || VIEWS.today;
   const focusId = document.activeElement?.id;
   $('#view').innerHTML = `<div class="page page-${name}">${view(params)}</div>`;
+  translateDom($('#view'));
   hydrate($('#view'));
   $$('[data-nav]').forEach((a) => a.classList.toggle('active', a.dataset.nav === name || (a.dataset.nav === '__more' && !['today', 'tasks', 'vision'].includes(name))));
   if (lastRoute !== name) { window.scrollTo(0, 0); lastRoute = name; }
   if (focusId) $('#' + focusId)?.focus();
-  document.title = (NAV.find((n) => n[0] === name)?.[1] || 'Horizon') + ' · Horizon';
+  document.title = tr(NAV.find((n) => n[0] === name)?.[1] || 'Horizon') + ' · Horizon';
 }
 function shell() {
   $('#sidebar').innerHTML = `
@@ -41,11 +43,13 @@ function shell() {
     <button class="fab" data-act="capture" aria-label="Capturer">${icon('plus', 26)}</button>
     <a href="#/vision" data-nav="vision">${icon('image', 22)}<span>Vision</span></a>
     <button data-nav="__more" data-act="more">${icon('menu', 22)}<span>Plus</span></button>`;
+  translateDom($('#sidebar')); translateDom($('#tabbar'));
 }
 function sideLevel() {
   const L = C.levelInfo();
   const el = $('#sideLevel');
   if (el) el.innerHTML = `<div class="lvl"><div class="lvl-top"><span>Niveau ${L.level} · ${L.title}</span><b>${nf(L.xp)} XP</b></div><div class="bar gold"><i style="width:${L.progress}%"></i></div></div>`;
+  translateDom(el);
 }
 
 /* ================= Composants ================= */
@@ -239,10 +243,10 @@ VIEWS.agenda = () => {
   const pds = s.projects.filter((p) => p.due === sel);
   return `${head('Agenda', 'Tâches, rendez-vous et échéances au même endroit.', `<button class="btn ghost" data-act="exportICS" title="Exporter vers le calendrier du téléphone">${icon('download', 18)}<span class="hide-sm">Sync calendrier</span></button><button class="btn primary" data-act="newEvent" data-date="${sel}">${icon('plus', 18)}<span class="hide-sm">Rendez-vous</span></button>`)}
   <section class="card cal"><div class="period"><button class="icon-btn" data-act="agNav" data-d="-1">${icon('left')}</button><b>${cap(fMonth(ref))}</b><button class="icon-btn" data-act="agNav" data-d="1">${icon('right')}</button></div>
-  <div class="cgrid">${['L', 'M', 'M', 'J', 'V', 'S', 'D'].map((d) => `<div class="cwd">${d}</div>`).join('')}${cells.join('')}</div>
+  <div class="cgrid">${weekdayInitials().map((d) => `<div class="cwd">${d}</div>`).join('')}${cells.join('')}</div>
   <div class="legend"><span><b class="e"></b>Rendez-vous</span><span><b class="t"></b>Tâches</span><span><b class="p"></b>Échéance projet</span></div></section>
   <section class="card"><div class="card-h"><h2>${cap(relDay(sel))}</h2><button class="btn ghost sm" data-act="newTask" data-due="${sel}">${icon('plus', 16)} Tâche</button></div>
-  <div class="list">${evs.map(eventItem).join('')}${pds.map((p) => `<div class="item" data-act="openProject" data-id="${p.id}"><div class="time">${icon('flag', 16)}</div><div class="item-main"><div class="item-title">Échéance : ${esc(p.title)}</div></div></div>`).join('')}${ts.map(taskItem).join('')}${!evs.length && !ts.length && !pds.length ? '<p class="muted small pad">Journée libre.</p>' : ''}</div></section>
+  <div class="list">${evs.map(eventItem).join('')}${pds.map((p) => `<div class="item" data-act="openProject" data-id="${p.id}"><div class="time">${icon('flag', 16)}</div><div class="item-main"><div class="item-title">${LL('Échéance : ', 'Deadline: ')}${esc(p.title)}</div></div></div>`).join('')}${ts.map(taskItem).join('')}${!evs.length && !ts.length && !pds.length ? '<p class="muted small pad">Journée libre.</p>' : ''}</div></section>
   <section class="card"><div class="card-h"><h2>Connexion calendrier</h2></div><p class="muted small">« Sync calendrier » génère un fichier .ics avec alarmes : ouvre-le sur ton téléphone pour l’ajouter à Google Agenda, Apple Calendrier ou Outlook (rappels natifs). Chaque rendez-vous a aussi un bouton Google Agenda direct.</p><div class="btns"><label class="btn ghost">${icon('upload', 18)} Importer un .ics<input type="file" accept=".ics,text/calendar" hidden data-change="importICS"></label></div></section>`;
 };
 
@@ -273,7 +277,7 @@ VIEWS.people = () => {
 VIEWS.habits = () => {
   const s = S(), days = [...Array(7)].map((_, i) => addDays(new Date(), i - 6));
   return `${head('Habitudes', `Régularité 7 jours : ${C.habitWeekRate() ?? 0} %`, `<button class="btn primary" data-act="newHabit">${icon('plus', 18)}<span class="hide-sm">Habitude</span></button>`)}
-  ${s.habits.length ? `<section class="card flush">${s.habits.map((h) => `<div class="habit"><div class="item-main" data-act="editHabit" data-id="${h.id}"><div class="item-title">${esc(h.title)}</div><div class="meta"><span>${icon('flame', 12)} ${C.habitStreak(h)} j</span></div></div><div class="hdays">${days.map((d) => { const k = ymd(d); return `<button class="hday ${h.log[k] ? 'on' : ''}" data-act="habit" data-id="${h.id}" data-d="${k}" title="${fDay(k)}"><small>${'DLMMJVS'[d.getDay()]}</small>${icon('tick', 12)}</button>`; }).join('')}</div></div>`).join('')}</section>` : empty('repeat', 'Aucune habitude', 'Sport, lecture, prière, prospection… construis ta régularité.')}`;
+  ${s.habits.length ? `<section class="card flush">${s.habits.map((h) => `<div class="habit"><div class="item-main" data-act="editHabit" data-id="${h.id}"><div class="item-title">${esc(h.title)}</div><div class="meta"><span>${icon('flame', 12)} ${C.habitStreak(h)} j</span></div></div><div class="hdays">${days.map((d) => { const k = ymd(d); return `<button class="hday ${h.log[k] ? 'on' : ''}" data-act="habit" data-id="${h.id}" data-d="${k}" title="${fDay(k)}"><small>${weekdayInitials()[(d.getDay() + 6) % 7]}</small>${icon('tick', 12)}</button>`; }).join('')}</div></div>`).join('')}</section>` : empty('repeat', 'Aucune habitude', 'Sport, lecture, prière, prospection… construis ta régularité.')}`;
 };
 
 function chart14() {
@@ -328,7 +332,8 @@ VIEWS.settings = () => {
   return `${head('Réglages', 'Profil, notifications, automatisations, sauvegarde.')}
   <form class="card form" data-settings>
     <h2>Profil</h2>
-    <div class="row2"><div class="field"><label class="fl">Prénom</label><input name="name" value="${esc(p.name)}"></div><div class="field"><label class="fl">Mot de l’année</label><input name="word" value="${esc(p.word)}" placeholder="Discipline"></div></div>
+    <div class="row2"><div class="field"><label class="fl">Prénom</label><input name="name" value="${esc(p.name)}"></div><div class="field"><label class="fl">Langue · Language</label><select name="lang"><option value="fr" ${getLang() === 'fr' ? 'selected' : ''}>Français</option><option value="en" ${getLang() === 'en' ? 'selected' : ''}>English</option></select></div></div>
+    <div class="field"><label class="fl">Mot de l’année</label><input name="word" value="${esc(p.word)}" placeholder="Discipline"></div>
     <div class="field"><label class="fl">Thème / intention de l’année</label><input name="yearTheme" value="${esc(p.yearTheme)}" placeholder="L’année de l’exécution"></div>
     <div class="row2"><div class="field"><label class="fl">Numéro WhatsApp (indicatif inclus)</label><input name="whatsapp" type="tel" value="${esc(p.whatsapp)}" placeholder="+225 07 00 00 00 00"></div><div class="field"><label class="fl">E-mail des rapports</label><input name="email" type="email" value="${esc(p.email)}"></div></div>
     <h2>Rythme & rappels</h2>
@@ -337,10 +342,11 @@ VIEWS.settings = () => {
     <div class="field"><label class="fl">Webhook (n8n, Make, Zapier…)</label><input name="webhook" type="url" value="${esc(p.webhook)}" placeholder="https://hook.eu1.make.com/…"><small class="muted">Reçoit les résumés quotidiens, bilans hebdo/mensuels/annuels en JSON → envoi WhatsApp auto (WhatsApp Cloud API / Twilio), e-mail, Google Sheets, Notion…</small></div>
     <label class="switch"><input type="checkbox" name="autoWebhook" ${p.autoWebhook ? 'checked' : ''}><span></span> Envoyer automatiquement le résumé quotidien au webhook</label>
     <h2>Apparence</h2>
-    ${`<div class="seg sm">${[['auto', 'Auto'], ['light', 'Clair'], ['dark', 'Sombre']].map(([v, l]) => `<label class="${p.theme === v ? 'on' : ''}"><input type="radio" name="theme" value="${v}" ${p.theme === v ? 'checked' : ''} hidden>${l}</label>`).join('')}</div>`}
+    ${`<div class="seg sm">${[['auto', 'Auto'], ['light', 'Clair'], ['dark', 'Sombre']].map(([v, l]) => `<label><input type="radio" name="theme" value="${v}" data-change="theme" ${(p.theme || 'auto') === v ? 'checked' : ''} hidden>${l}</label>`).join('')}</div>`}
     <div class="form-actions"><span class="sp"></span><button class="btn primary">Enregistrer</button></div>
   </form>
   ${syncCard()}
+  ${autoCard()}
   <section class="card"><h2>Connexions</h2>
     <div class="conn"><div>${icon('bell')}<div><b>Notifications</b><small>${perm === 'granted' ? (Sync.enabled() ? 'Activées · rappels même app fermée' : 'Activées (app ouverte) · active la synchro pour l’app fermée') : perm === 'denied' ? 'Bloquées dans le navigateur' : perm === 'unsupported' ? 'Non supportées ici' : 'Désactivées'}</small></div></div><button class="btn ghost sm" data-act="enableNotif">${perm === 'granted' ? 'Tester' : 'Activer'}</button></div>
     <div class="conn"><div>${icon('zap')}<div><b>Webhook</b><small>${p.webhook ? 'Configuré' : 'Non configuré'}</small></div></div><button class="btn ghost sm" data-act="testHook" ${p.webhook ? '' : 'disabled'}>Tester</button></div>
@@ -355,7 +361,8 @@ VIEWS.settings = () => {
 /* ================= Synchro, IA, modèles, mode d'emploi ================= */
 function syncLabel() {
   const st = Sync.status;
-  return { ok: `À jour${st.at ? ' · ' + st.at.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : ''}`, sync: 'Synchronisation…', error: 'Hors ligne ou erreur — nouvel essai automatique', off: 'Inactive' }[st.state];
+  const at = st.at ? ' · ' + st.at.toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' }) : '';
+  return { ok: LL('À jour', 'Up to date') + at, sync: LL('Synchronisation…', 'Syncing…'), error: LL('Hors ligne ou erreur — nouvel essai automatique', 'Offline or error — retrying automatically'), off: LL('Inactive', 'Off') }[st.state];
 }
 function syncCard() {
   if (!Sync.enabled()) return `<section class="card"><h2>${icon('refresh', 18)} Synchronisation multi-appareils</h2>
@@ -365,9 +372,30 @@ function syncCard() {
   return `<section class="card"><h2>${icon('refresh', 18)} Synchronisation</h2>
     <div class="conn"><div>${icon('check')}<div><b>Active</b><small id="syncState">${lbl}</small></div></div><button class="btn ghost sm" data-act="syncNow">Synchroniser</button></div>
     <div class="field"><label class="fl">Clé secrète de ton espace</label><div class="keybox"><code>${esc(Sync.key())}</code><button class="icon-btn" data-act="syncCopy" aria-label="Copier">${icon('copy', 16)}</button></div><small class="muted">Garde-la privée : elle donne accès à toutes tes données. Sur ton autre appareil : Réglages → « J’ai déjà une clé », ou ouvre le lien d’appairage.</small></div>
-    <div class="btns"><button class="btn ghost" data-act="syncLink">${icon('copy', 18)} Copier le lien d’appairage</button><a class="btn ghost" target="_blank" rel="noopener" href="${C.waLink('Lien d’appairage Horizon (privé) : ' + Sync.pairLink())}">${icon('wa', 18)} M’envoyer le lien</a><button class="btn ghost danger" data-act="syncOff">Désactiver ici</button></div>
+    <div class="btns"><button class="btn ghost" data-act="syncLink">${icon('copy', 18)} Copier le lien d’appairage</button><a class="btn ghost" target="_blank" rel="noopener" href="${C.waLink(LL('Lien d’appairage Horizon (privé) : ', 'Horizon pairing link (private): ') + Sync.pairLink())}">${icon('wa', 18)} M’envoyer le lien</a><button class="btn ghost danger" data-act="syncOff">Désactiver ici</button></div>
     <h3 class="gh" style="margin-top:14px">Bot WhatsApp</h3>
-    <p class="muted small">Numéro associé : <b>${esc(S().profile.whatsapp || 'aucun — renseigne-le dans Profil')}</b>. Écris au numéro du bot : <code>ajoute Appeler Awa demain 10h</code>, <code>tâches</code>, <code>fait 2</code>, <code>idée …</code>, <code>résumé</code> — ou pose simplement ta question : <b>Jarvis</b> répond et agit.</p></section>`;
+    <p class="muted small" data-notr>${LL(`Numéro associé : <b>${esc(S().profile.whatsapp || 'aucun — renseigne-le dans Profil')}</b>. Écris au numéro du bot : <code>ajoute Appeler Awa demain 10h</code>, <code>tâches</code>, <code>fait 2</code>, <code>idée …</code>, <code>résumé</code> — ou pose simplement ta question : <b>Jarvis</b> répond et agit.`, `Linked number: <b>${esc(S().profile.whatsapp || 'none — add it under Profile')}</b>. Message the bot number: <code>add Call Awa tomorrow 10am</code>, <code>tasks</code>, <code>done 2</code>, <code>idea …</code>, <code>summary</code> — or just ask your question: <b>Jarvis</b> answers and acts.`)}</p></section>`;
+}
+/** Tableau de bord des automatisations : ce qui tourne, ce qui manque, comment l'activer. */
+function autoCard() {
+  if (!Sync.enabled()) return '';
+  if (!ui.autoSt && !ui.autoLoading) {
+    ui.autoLoading = true;
+    Sync.automationStatus().catch(() => null).then((r) => { ui.autoSt = r || { error: true }; ui.autoLoading = false; if (route().name === 'settings') render(); });
+  }
+  const st = ui.autoSt, p = S().profile, perm = 'Notification' in window ? Notification.permission : 'unsupported';
+  const row = (ok, title, txt) => `<div class="conn"><div><span class="st ${ok === true ? 'ok' : ok === false ? 'ko' : 'opt'}">${icon(ok === true ? 'tick' : ok === false ? 'alert' : 'help', 14)}</span><div><b>${title}</b><small>${txt}</small></div></div></div>`;
+  if (!st) return `<section class="card" data-notr><h2>${icon('zap', 18)} ${LL('État des automatisations', 'Automation status')}</h2><p class="muted small">${LL('Vérification…', 'Checking…')}</p></section>`;
+  if (st.error) return `<section class="card" data-notr><h2>${icon('zap', 18)} ${LL('État des automatisations', 'Automation status')}</h2><p class="muted small">${LL('Serveur injoignable pour l’instant.', 'Server unreachable right now.')}</p><div class="btns"><button class="btn ghost sm" data-act="autoRefresh">${icon('refresh', 16)} ${LL('Réessayer', 'Retry')}</button></div></section>`;
+  const tzLocal = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  return `<section class="card" data-notr><h2>${icon('zap', 18)} ${LL('État des automatisations', 'Automation status')}</h2>
+    ${row(Sync.status.state === 'ok', LL('Synchronisation temps réel', 'Real-time sync'), syncLabel())}
+    ${row(st.pushDevices > 0, LL('Rappels même app fermée', 'Reminders when the app is closed'), st.pushDevices > 0 ? LL(`${st.pushDevices} appareil(s) abonné(s) · brief ${p.morningHour}h, résumé ${p.summaryHour}h, rappels ${p.remindLead} min avant`, `${st.pushDevices} device(s) subscribed · brief ${p.morningHour}:00, summary ${p.summaryHour}:00, reminders ${p.remindLead} min before`) : perm === 'granted' ? LL('Touchez « Tester » dans Connexions pour abonner cet appareil', 'Tap “Test” under Connections to subscribe this device') : LL('Active les notifications (Connexions) sur chaque appareil', 'Turn on notifications (Connections) on each device'))}
+    ${row(!!st.jarvis, 'Jarvis', st.jarvis ? LL(`Connecté · moteur ${st.jarvis === 'ananse' ? 'APEX IA (ANANSE)' : 'Claude'}`, `Connected · ${st.jarvis === 'ananse' ? 'APEX AI (ANANSE)' : 'Claude'} engine`) : LL('Secret ANANSE_TOKEN à ajouter dans Supabase (README)', 'Add the ANANSE_TOKEN secret in Supabase (README)'))}
+    ${row(st.whatsappBot && st.whatsappLinked, LL('Bot WhatsApp & résumé du soir', 'WhatsApp bot & evening summary'), !st.whatsappBot ? LL('Côté serveur : secrets WA_* à configurer (Mode d’emploi §9)', 'Server side: WA_* secrets to configure (User guide §9)') : !st.whatsappLinked ? LL('Renseigne ton numéro dans Profil puis Enregistrer', 'Enter your number under Profile, then Save') : LL(`Actif · ${esc(p.whatsapp)}`, `Active · ${esc(p.whatsapp)}`))}
+    ${row(p.webhook ? true : null, LL('Webhook (Make, n8n, Zapier)', 'Webhook (Make, n8n, Zapier)'), p.webhook ? LL(`Actif · ${p.autoWebhook ? 'résumé quotidien + bilans' : 'bilans uniquement'}`, `Active · ${p.autoWebhook ? 'daily summary + reviews' : 'reviews only'}`) : LL('Optionnel', 'Optional'))}
+    ${row(st.tz === tzLocal, LL('Fuseau horaire', 'Time zone'), st.tz === tzLocal ? `${esc(st.tz)} · ${LL('heure serveur', 'server time')} ${esc(st.serverTime.slice(11))}` : LL(`Serveur : ${esc(st.tz)} · appareil : ${esc(tzLocal)} — touchez Synchroniser`, `Server: ${esc(st.tz)} · device: ${esc(tzLocal)} — tap Sync now`))}
+    <div class="btns"><button class="btn ghost sm" data-act="autoRefresh">${icon('refresh', 16)} ${LL('Actualiser', 'Refresh')}</button></div></section>`;
 }
 function aiCard() {
   return `<section class="card ai-card"><div class="card-h"><h2>${icon('sparkles', 18)} Analyse du journal par Jarvis</h2></div>
@@ -383,7 +411,7 @@ const JV_SUGG = ['Que dois-je prioriser aujourd’hui ?', 'Planifie ma semaine',
 VIEWS.jarvis = () => {
   const msgs = (S().jarvis || []).slice(-40);
   const pend = ui.jvPending;
-  const bubble = (m) => `<div class="jv-msg ${m.role === 'user' ? 'me' : 'ai'}">${m.role === 'user' ? `<p>${esc(m.text).replace(/\n/g, '<br>')}</p>` : `<div class="md">${md(m.text)}</div>`}<small>${m.via === 'whatsapp' ? 'WhatsApp · ' : ''}${new Date(m.at).toLocaleString('fr-FR', { weekday: 'short', hour: '2-digit', minute: '2-digit' })}</small></div>`;
+  const bubble = (m) => `<div class="jv-msg ${m.role === 'user' ? 'me' : 'ai'}">${m.role === 'user' ? `<p>${esc(m.text).replace(/\n/g, '<br>')}</p>` : `<div class="md">${md(m.text)}</div>`}<small>${m.via === 'whatsapp' ? 'WhatsApp · ' : ''}${new Date(m.at).toLocaleString(locale(), { weekday: 'short', hour: '2-digit', minute: '2-digit' })}</small></div>`;
   return `${head('Jarvis', 'Ton assistant d’exécution (APEX IA) : il connaît ton planning, tes objectifs et ton journal, et peut agir.')}
   ${Sync.enabled() ? '' : `<section class="card"><p>Jarvis fonctionne avec la synchronisation en ligne.</p><div class="btns"><a class="btn primary" href="#/settings">Activer la synchronisation</a></div></section>`}
   <section class="card jv-thread" id="jvThread">
@@ -408,9 +436,10 @@ async function jarvisSend(q) {
 }
 function scrollJv() { setTimeout(() => { const t = $('#jvThread'); if (t) t.scrollTop = t.scrollHeight; window.scrollTo(0, document.body.scrollHeight); }, 30); }
 
-let guideHtml = null;
+let guideHtml = null, guideLang = null;
 VIEWS.guide = () => {
-  if (guideHtml === null) { guideHtml = ''; fetch('GUIDE.md').then((r) => r.text()).then((t) => { guideHtml = md(t); render(); }).catch(() => { guideHtml = '<p>Mode d’emploi indisponible hors ligne.</p>'; render(); }); }
+  if (guideLang !== getLang()) { guideHtml = null; guideLang = getLang(); }
+  if (guideHtml === null) { guideHtml = ''; fetch(LL('GUIDE.md', 'GUIDE.en.md')).then((r) => r.text()).then((t) => { guideHtml = md(t); render(); }).catch(() => { guideHtml = LL('<p>Mode d’emploi indisponible hors ligne.</p>', '<p>User guide unavailable offline.</p>'); render(); }); }
   const toc = guideHtml ? [...guideHtml.matchAll(/<h3 id="(md-\d+)">(.*?)<\/h3>/g)].map(([, id, t]) => `<a class="chip" href="javascript:void 0" data-act="mdJump" data-id="${id}">${t.replace(/<[^>]+>/g, '')}</a>`).join('') : '';
   return `${head("Mode d'emploi", 'Tout pour bien démarrer et aller loin.')}
   ${toc ? `<div class="chips scroll">${toc}</div>` : ''}
@@ -420,10 +449,10 @@ function tplPreview(t) {
   const D = t.data, L = (arr, f) => (arr || []).map((x) => `<li>${f(x)}</li>`).join('');
   openSheet(esc(t.name), `<p class="muted">${esc(t.desc)}</p><div class="md">
     ${D.visions?.length ? `<h4>Visions</h4><ul>${L(D.visions, (v) => esc(v.title))}</ul>` : ''}
-    ${D.goals?.length ? `<h4>Objectifs</h4><ul>${L(D.goals, (g) => `${esc(g.title)} <span class="muted">· ${{ year: 'année', month: 'mois', week: 'semaine' }[g.horizon]}</span>`)}</ul>` : ''}
-    ${D.projects?.length ? `<h4>Projets</h4><ul>${L(D.projects, (p) => esc(p.title))}</ul>` : ''}
-    ${D.tasks?.length ? `<h4>Tâches (${D.tasks.length})</h4><ul>${L(D.tasks.slice(0, 8), (x) => esc(x.title) + (x.recur && x.recur !== 'none' ? ' <span class="muted">· récurrente</span>' : ''))}${D.tasks.length > 8 ? '<li class="muted">…</li>' : ''}</ul>` : ''}
-    ${D.habits?.length ? `<h4>Habitudes</h4><ul>${L(D.habits, (h) => esc(h.title))}</ul>` : ''}</div>
+    ${D.goals?.length ? `<h4>${LL('Objectifs', 'Goals')}</h4><ul>${L(D.goals, (g) => `${esc(g.title)} <span class="muted">· ${horizonLabel(g.horizon)}</span>`)}</ul>` : ''}
+    ${D.projects?.length ? `<h4>${LL('Projets', 'Projects')}</h4><ul>${L(D.projects, (p) => esc(p.title))}</ul>` : ''}
+    ${D.tasks?.length ? `<h4>${LL('Tâches', 'Tasks')} (${D.tasks.length})</h4><ul>${L(D.tasks.slice(0, 8), (x) => esc(x.title) + (x.recur && x.recur !== 'none' ? ` <span class="muted">· ${LL('récurrente', 'recurring')}</span>` : ''))}${D.tasks.length > 8 ? '<li class="muted">…</li>' : ''}</ul>` : ''}
+    ${D.habits?.length ? `<h4>${LL('Habitudes', 'Habits')}</h4><ul>${L(D.habits, (h) => esc(h.title))}</ul>` : ''}</div>
     <div class="form-actions"><span class="sp"></span><button class="btn ghost" data-act="closeSheet">Fermer</button><button class="btn primary" data-act="tplApply" data-id="${t.id}">${icon('plus', 18)} Appliquer ce modèle</button></div>`, { wide: true });
 }
 function applyTemplate(id) {
@@ -450,7 +479,8 @@ async function joinSpace(k) {
 /* ================= Feuilles & formulaires ================= */
 function openSheet(title, body, { focus = false, wide = false } = {}) {
   const root = $('#sheet-root');
-  root.innerHTML = `<div class="scrim" data-act="closeSheet"></div><div class="sheet ${wide ? 'wide' : ''}" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="grab"></div><div class="sheet-h"><h3>${title}</h3><button class="icon-btn" data-act="closeSheet" aria-label="Fermer">${icon('x')}</button></div><div class="sheet-b">${body}</div></div>`;
+  root.innerHTML = `<div class="scrim" data-act="closeSheet"></div><div class="sheet ${wide ? 'wide' : ''}" role="dialog" aria-modal="true" aria-label="${tr(title).replace(/"/g, '&quot;')}"><div class="grab"></div><div class="sheet-h"><h3 data-notr>${tr(title)}</h3><button class="icon-btn" data-act="closeSheet" aria-label="Fermer">${icon('x')}</button></div><div class="sheet-b">${body}</div></div>`;
+  translateDom(root);
   requestAnimationFrame(() => root.classList.add('open'));
   hydrate(root);
   if (focus) setTimeout(() => root.querySelector('input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=file]),textarea')?.focus(), 60);
@@ -458,6 +488,7 @@ function openSheet(title, body, { focus = false, wide = false } = {}) {
 function closeSheet() { const r = $('#sheet-root'); r.classList.remove('open'); stopDictation(); setTimeout(() => { if (!r.classList.contains('open')) r.innerHTML = ''; }, 220); }
 
 const opt = (arr) => arr.map(([v, l]) => ({ v, l }));
+const horizonLabel = (h) => ({ year: LL('année', 'year'), month: LL('mois', 'month'), week: LL('semaine', 'week') })[h] || h;
 function fieldHtml(f, vals) {
   if (f.type === 'row') return `<div class="row2">${f.fields.map((x) => fieldHtml(x, vals)).join('')}</div>`;
   const v = vals[f.name] ?? f.value ?? '';
@@ -488,12 +519,12 @@ function openForm({ title, fields, values = {}, onSubmit, onDelete, submit = 'En
     }
     if ((await onSubmit(d)) !== false) closeSheet();
   };
-  if (onDelete) form.querySelector('[data-del]').onclick = () => { if (confirm('Supprimer définitivement ?')) { onDelete(); closeSheet(); } };
+  if (onDelete) form.querySelector('[data-del]').onclick = () => { if (confirm(tr('Supprimer définitivement ?'))) { onDelete(); closeSheet(); } };
 }
 
 const areaOpts = () => AREAS.map((a) => ({ v: a.id, l: a.label }));
 const projOpts = () => [{ v: '', l: '— Aucun —' }, ...S().projects.filter((p) => p.status !== 'done').map((p) => ({ v: p.id, l: p.title }))];
-const goalOpts = () => [{ v: '', l: '— Aucun —' }, ...S().goals.filter((g) => C.goalProgress(g) < 100).map((g) => ({ v: g.id, l: `${g.title} (${g.horizon === 'year' ? 'année' : g.horizon === 'month' ? 'mois' : 'semaine'})` }))];
+const goalOpts = () => [{ v: '', l: '— Aucun —' }, ...S().goals.filter((g) => C.goalProgress(g) < 100).map((g) => ({ v: g.id, l: `${g.title} (${horizonLabel(g.horizon)})` }))];
 const peopleOpts = () => S().people.map((p) => ({ v: p.id, l: p.name }));
 
 function taskForm(t = {}) {
@@ -509,7 +540,7 @@ function taskForm(t = {}) {
       { name: 'notes', label: 'Notes', type: 'textarea', rows: 2 },
       { name: 'remind', label: 'Me rappeler à l’heure prévue', type: 'check' },
     ],
-    extra: !isNew && t.due ? `<div class="btns"><a class="btn ghost sm" target="_blank" rel="noopener" href="${C.gcalLink({ title: t.title, date: t.due, time: t.time, notes: t.notes })}">${icon('calendar', 16)} Google Agenda</a><a class="btn ghost sm" target="_blank" rel="noopener" href="${C.waLink('Rappel : ' + t.title + (t.due ? ' — ' + fDay(t.due) + (t.time ? ' ' + t.time : '') : ''))}">${icon('wa', 16)} WhatsApp</a></div>` : '',
+    extra: !isNew && t.due ? `<div class="btns"><a class="btn ghost sm" target="_blank" rel="noopener" href="${C.gcalLink({ title: t.title, date: t.due, time: t.time, notes: t.notes })}">${icon('calendar', 16)} Google Agenda</a><a class="btn ghost sm" target="_blank" rel="noopener" href="${C.waLink(LL('Rappel : ', 'Reminder: ') + t.title + (t.due ? ' — ' + fDay(t.due) + (t.time ? ' ' + t.time : '') : ''))}">${icon('wa', 16)} WhatsApp</a></div>` : '',
     onSubmit: (d) => { d.priority = +d.priority; C.upsert('tasks', { ...t, ...d, done: t.done || false }); toast(isNew ? 'Tâche ajoutée' : 'Tâche mise à jour'); },
     onDelete: isNew ? null : () => C.remove('tasks', t.id),
   });
@@ -597,7 +628,7 @@ function dictate(target, btn) {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) return toast('Dictée non supportée sur ce navigateur — utilise le micro du clavier.');
   if (rec) return stopDictation();
-  rec = new SR(); rec.lang = 'fr-FR'; rec.interimResults = true; rec.continuous = true;
+  rec = new SR(); rec.lang = locale(); rec.interimResults = true; rec.continuous = true;
   const base = target.value ? target.value.trimEnd() + ' ' : '';
   rec.onresult = (e) => { let s = ''; for (const r of e.results) s += r[0].transcript; target.value = base + s; };
   rec.onend = () => { btn?.classList.remove('listening'); rec = null; };
@@ -620,11 +651,11 @@ async function recordAudio(btn) {
       const id = 'aud_' + uid();
       await blobSet(id, blob);
       const txt = $('#jtext')?.value.trim();
-      S().journal.unshift({ id: uid(), type: ui.jType, date: ymd(), text: txt || 'Mémo audio', audioId: id, created: new Date().toISOString() });
+      S().journal.unshift({ id: uid(), type: ui.jType, date: ymd(), text: txt || LL('Mémo audio', 'Audio memo'), audioId: id, created: new Date().toISOString() });
       C.addXP(5); C.commit(); toast('Mémo audio enregistré');
     };
     mediaRec.start();
-    btn.classList.add('listening'); btn.innerHTML = `${icon('stop', 14)} Arrêter`;
+    btn.classList.add('listening'); btn.innerHTML = `${icon('stop', 14)} ${LL('Arrêter', 'Stop')}`;
   } catch { toast('Micro refusé.'); mediaRec = null; }
 }
 
@@ -652,7 +683,7 @@ function resizeImage(file, max = 1400) {
 
 /* ================= Utilitaires UI ================= */
 let toastT;
-function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2600); }
+function toast(msg) { const t = $('#toast'); t.textContent = tr(msg); t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2600); }
 function download(name, content, type) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([content], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }
 const blobToDataURL = (b) => new Promise((r) => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(b); });
 async function copy(text) { try { await navigator.clipboard.writeText(text); toast('Copié'); } catch { toast('Copie impossible'); } }
@@ -721,26 +752,26 @@ const A = {
   enableNotif: async () => {
     if (!('Notification' in window)) return toast('Notifications non supportées. Sur iPhone : installe l’app sur l’écran d’accueil.');
     const p = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
-    if (p === 'granted') { C.notify('Horizon est connecté', 'Tu recevras tes rappels, brief du matin et résumé du soir.'); toast('Notifications actives'); if (Sync.enabled()) Sync.subscribePush().then(() => toast('Rappels actifs même app fermée')).catch((e) => toast(e.message)); }
+    if (p === 'granted') { C.notify(LL('Horizon est connecté', 'Horizon is connected'), LL('Tu recevras tes rappels, brief du matin et résumé du soir.', 'You’ll get your reminders, morning brief and evening summary.')); toast('Notifications actives'); if (Sync.enabled()) Sync.subscribePush().then(() => { toast('Rappels actifs même app fermée'); ui.autoSt = null; render(); }).catch((e) => toast(e.message)); }
     render();
   },
-  testHook: async () => toast((await C.postWebhook('test', { text: 'Test de connexion Horizon ✅' })) ? 'Requête envoyée — vérifie ton scénario' : 'Échec d’envoi'),
+  testHook: async () => toast((await C.postWebhook('test', { text: LL('Test de connexion Horizon ✅', 'Horizon connection test ✅') })) ? 'Requête envoyée — vérifie ton scénario' : 'Échec d’envoi'),
   install: async () => { if (deferredInstall) { deferredInstall.prompt(); deferredInstall = null; } else toast(/iphone|ipad/i.test(navigator.userAgent) ? 'Safari → Partager → « Sur l’écran d’accueil »' : 'Menu du navigateur → « Installer l’application »'); },
   backup: async () => {
     const blobs = {};
     for (const k of await blobKeys()) { const b = await blobGet(k); if (b) blobs[k] = await blobToDataURL(b); }
     download(`horizon-sauvegarde-${ymd()}.json`, JSON.stringify({ state: S(), blobs }), 'application/json');
   },
-  loadDemo: () => { if (S().tasks.length && !confirm('Ajouter les données d’exemple à tes données actuelles ?')) return; const d = C.seedDemo(); for (const k of ['visions', 'goals', 'projects', 'people', 'tasks', 'events', 'journal', 'habits']) S()[k] = [...d[k], ...S()[k]]; S().xp += d.xp; S().onboarded = true; C.commit(); location.hash = '#/today'; toast('Exemple chargé'); },
+  loadDemo: () => { if (S().tasks.length && !confirm(tr('Ajouter les données d’exemple à tes données actuelles ?'))) return; const d = C.seedDemo(); for (const k of ['visions', 'goals', 'projects', 'people', 'tasks', 'events', 'journal', 'habits']) S()[k] = [...d[k], ...S()[k]]; S().xp += d.xp; S().onboarded = true; C.commit(); location.hash = '#/today'; toast('Exemple chargé'); },
   syncCreate: async () => { toast('Création de ton espace…'); try { await Sync.enable(Sync.newKey()); toast('Synchronisation active'); render(); } catch (e) { toast('Échec : ' + e.message); } },
   syncJoin: () => askKey(),
   syncNow: () => Sync.syncNow().then(() => { render(); toast(Sync.status.state === 'ok' ? 'À jour' : 'Synchro impossible pour l’instant'); }),
   syncCopy: () => copy(Sync.key()),
   syncLink: () => copy(Sync.pairLink()),
-  syncOff: async () => { if (!confirm('Désactiver la synchronisation sur cet appareil ? Les données locales sont conservées.')) return; await Sync.disable(); render(); },
+  syncOff: async () => { if (!confirm(tr('Désactiver la synchronisation sur cet appareil ? Les données locales sont conservées.'))) return; await Sync.disable(); render(); },
   aiAnalyze: async (d, el) => {
     if (!Sync.enabled()) { toast('Active la synchronisation (Réglages) pour utiliser Jarvis'); location.hash = '#/settings'; return; }
-    const lbl = el.innerHTML; el.disabled = true; el.innerHTML = 'Analyse en cours…';
+    const lbl = el.innerHTML; el.disabled = true; el.innerHTML = LL('Analyse en cours…', 'Analyzing…');
     try { showAI(await Sync.analyze(+d.days || 30)); } catch (e) { toast(e.message); } finally { el.disabled = false; el.innerHTML = lbl; }
   },
   jvAsk: (d) => jarvisSend(d.q),
@@ -748,10 +779,13 @@ const A = {
   aiSave: () => { if (!lastAI) return; S().journal.unshift({ id: uid(), type: 'ia', date: ymd(), text: lastAI.text, created: new Date().toISOString() }); C.commit(); closeSheet(); toast('Analyse enregistrée dans le journal'); },
   tplPreview: (d) => tplPreview(TEMPLATES.find((t) => t.id === d.id)),
   tplApply: (d) => { if (applyTemplate(d.id)) { S().onboarded = true; C.addXP(10); C.commit(); closeSheet(); location.hash = '#/today'; toast('Modèle appliqué'); } },
+  onbLang: (d) => { applyLang(d.v); C.commit(); onboarding(); },
+  autoRefresh: () => { ui.autoSt = null; render(); },
   mdJump: (d) => document.getElementById(d.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
-  reset: () => { if (confirm('Effacer TOUTES les données de cet appareil ?') && confirm('Vraiment ? Cette action est irréversible.')) { C.replaceState({}); location.hash = '#/today'; setTimeout(onboarding, 200); } },
+  reset: () => { if (confirm(tr('Effacer TOUTES les données de cet appareil ?')) && confirm(tr('Vraiment ? Cette action est irréversible.'))) { C.replaceState({}); location.hash = '#/today'; setTimeout(onboarding, 200); } },
 };
 const CHANGES = {
+  theme: (el) => { S().profile.theme = el.value; applyTheme(); C.commit({ quiet: true }); },
   previewImg: (el) => { const f = el.files[0]; const img = el.closest('.field').querySelector('.preview'); if (f) { img.src = URL.createObjectURL(f); img.hidden = false; } },
   importICS: async (el) => { const f = el.files[0]; if (!f) return; const evs = C.parseICS(await f.text()); evs.forEach((e) => S().events.unshift({ id: uid(), created: new Date().toISOString(), ...e })); C.commit(); toast(`${evs.length} rendez-vous importé(s)`); },
   restore: async (el) => {
@@ -759,7 +793,7 @@ const CHANGES = {
     try {
       const data = JSON.parse(await f.text());
       if (!data.state) throw 0;
-      if (!confirm('Remplacer les données actuelles par cette sauvegarde ?')) return;
+      if (!confirm(tr('Remplacer les données actuelles par cette sauvegarde ?'))) return;
       for (const [k, v] of Object.entries(data.blobs || {})) await blobSet(k, await (await fetch(v)).blob());
       urlCache.clear(); C.replaceState(data.state); toast('Sauvegarde restaurée');
     } catch { toast('Fichier de sauvegarde invalide'); }
@@ -799,8 +833,10 @@ function onSubmit(e) {
     for (const k of ['morningHour', 'summaryHour', 'remindLead']) P[k] = +fd.get(k);
     P.autoWebhook = fd.get('autoWebhook') === 'on';
     P.theme = fd.get('theme') || 'auto';
+    const langChanged = applyLang(fd.get('lang'));
     applyTheme(); C.commit(); toast('Réglages enregistrés');
-    if (Sync.enabled()) Sync.linkWhatsApp(P.whatsapp).catch(() => {});
+    if (langChanged && Sync.enabled()) Sync.syncNow().catch(() => {});
+    if (Sync.enabled()) Sync.linkWhatsApp(P.whatsapp).then(() => { ui.autoSt = null; render(); }).catch(() => {});
   } else if (f.matches('[data-review]')) {
     e.preventDefault();
     const k = f.dataset.review, key = f.dataset.key, fd = Object.fromEntries(new FormData(f));
@@ -820,12 +856,29 @@ function onSubmit(e) {
 }
 
 /* ================= Thème, PWA, onboarding ================= */
-function applyTheme() { document.documentElement.dataset.theme = S().profile.theme; }
+const darkMQ = matchMedia('(prefers-color-scheme: dark)');
+/** Applique le thème (auto = suit le système) + couleur de la barre d'état mobile. */
+function applyTheme() {
+  const t = ['light', 'dark'].includes(S().profile.theme) ? S().profile.theme : 'auto';
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem('hz-theme', t); localStorage.setItem('hz-lang', getLang()); } catch { /* mode privé */ }
+  const dark = t === 'dark' || (t === 'auto' && darkMQ.matches);
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#0D0F12' : '#0F5E4E');
+}
+darkMQ.addEventListener?.('change', () => applyTheme());
+/** Change la langue de l'interface (et du serveur : bot, rappels, Jarvis via profile.lang). */
+function applyLang(l) {
+  l = l === 'en' ? 'en' : 'fr';
+  const changed = l !== getLang() || S().profile.lang !== l;
+  S().profile.lang = l;
+  if (l !== getLang()) { setLang(l); shell(); sideLevel(); }
+  return changed;
+}
 let deferredInstall = null;
 window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredInstall = e; });
 
 function onboarding() {
-  openSheet('Bienvenue sur Horizon', `<div class="onb"><p>Ton système de vie : <b>vision board, objectifs, tâches, agenda, journal, réseau et rapports automatiques</b> — sur téléphone et ordinateur.</p>
+  openSheet('Bienvenue sur Horizon', `<div class="onb"><div class="seg sm" style="margin-bottom:10px">${[['fr', 'Français'], ['en', 'English']].map(([v, l]) => `<button type="button" class="${getLang() === v ? 'on' : ''}" data-act="onbLang" data-v="${v}">${l}</button>`).join('')}</div><p>Ton système de vie : <b>vision board, objectifs, tâches, agenda, journal, réseau et rapports automatiques</b> — sur téléphone et ordinateur.</p>
   <form class="form" id="onbForm"><div class="row2"><div class="field"><label class="fl">Ton prénom</label><input name="name" required></div><div class="field"><label class="fl">Mot de l’année</label><input name="word" placeholder="Discipline"></div></div>
   <div class="field"><label class="fl">Ton numéro WhatsApp (pour les rapports)</label><input name="whatsapp" type="tel" placeholder="+225 07 00 00 00 00"></div>
   <div class="field"><label class="fl">Point de départ</label><select name="start"><option value="demo">Exemple complet (à adapter)</option><option value="">Vide — je pars de zéro</option>${TEMPLATES.map((t) => `<option value="tpl:${t.id}">Modèle : ${esc(t.name)}</option>`).join('')}</select></div>
@@ -834,7 +887,7 @@ function onboarding() {
   $('#onbForm').onsubmit = async (e) => {
     e.preventDefault();
     const fd = new FormData(e.target);
-    Object.assign(S().profile, { name: fd.get('name').trim(), word: fd.get('word').trim(), whatsapp: fd.get('whatsapp').trim() });
+    Object.assign(S().profile, { name: fd.get('name').trim(), word: fd.get('word').trim(), whatsapp: fd.get('whatsapp').trim(), lang: getLang() });
     const st = fd.get('start') || '';
     if (st === 'demo') { const d = C.seedDemo(); Object.assign(S(), d); } else if (st.startsWith('tpl:')) applyTemplate(st.slice(4));
     S().onboarded = true; C.commit(); closeSheet();
@@ -845,10 +898,11 @@ function onboarding() {
 /* ================= Initialisation ================= */
 async function init() {
   await C.load();
+  setLang(S().profile.lang || detectLang());
   applyTheme();
   shell();
-  C.onChange(() => { render(); sideLevel(); });
-  C.onLevelUp((l) => { toast(`Niveau ${l} atteint !`); C.notify(`Niveau ${l} atteint`, 'Continue sur cette lancée.'); });
+  C.onChange((o) => { applyTheme(); if (o?.quiet) return; const l = S().profile.lang; if (l && l !== getLang()) { setLang(l); shell(); } render(); sideLevel(); });
+  C.onLevelUp((l) => { toast(`Niveau ${l} atteint !`); C.notify(LL(`Niveau ${l} atteint`, `Level ${l} reached`), LL('Continue sur cette lancée.', 'Keep up the momentum.')); });
   document.addEventListener('click', (e) => {
     const stop = e.target.closest('[data-stop]');
     if (stop) return;
@@ -868,7 +922,7 @@ async function init() {
   render(); sideLevel();
   await Sync.init({ onStatus: () => { const el = $('#syncState'); if (el) el.textContent = syncLabel(); }, onFiles: () => { urlCache.clear(); render(); } }).catch(() => {});
   const pair = route().params.sync;
-  if (pair && pair !== Sync.key()) { history.replaceState(null, '', '#/settings'); if (confirm('Connecter cet appareil à ton espace Horizon synchronisé ?')) await joinSpace(pair); else if (!S().onboarded) onboarding(); }
+  if (pair && pair !== Sync.key()) { history.replaceState(null, '', '#/settings'); if (confirm(tr('Connecter cet appareil à ton espace Horizon synchronisé ?'))) await joinSpace(pair); else if (!S().onboarded) onboarding(); }
   else if (!S().onboarded) onboarding();
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
   const tick = () => C.runAutomations({ toast });

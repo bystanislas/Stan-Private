@@ -1,6 +1,7 @@
 // Synchronisation multi-appareils (Supabase) : fusion à 3 voies, temps réel, fichiers, notifications push, WhatsApp, IA.
 // L'espace est identifié par une clé secrète ; le serveur n'en stocke que l'empreinte SHA-256.
 import { SUPABASE_URL, SUPABASE_ANON, VAPID_PUBLIC } from './config.js';
+import { getLang } from './i18n.js';
 import { kvGet, kvSet, blobGet, blobSet, blobKeys } from './db.js';
 import * as C from './core.js';
 
@@ -130,7 +131,12 @@ export async function init(h = {}) {
   window.addEventListener('online', syncNow);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) syncNow(); });
   setInterval(syncNow, 120_000); // filet de sécurité si le temps réel est coupé
-  if (cfg?.key) { wsTopic = await topicFor(cfg.key); connect(); await syncNow(); if (Notification?.permission === 'granted') subscribePush().catch(() => {}); }
+  if (cfg?.key) {
+    wsTopic = await topicFor(cfg.key); connect(); await syncNow();
+    // Garde les automatisations serveur branchées : abonnement push de cet appareil + numéro WhatsApp (peut venir d'un autre appareil).
+    if ('Notification' in window && Notification.permission === 'granted') subscribePush().catch(() => {});
+    linkWhatsApp(C.S.profile.whatsapp).catch(() => {});
+  }
 }
 
 /** Active la synchro avec une clé (nouvelle ou existante). */
@@ -170,17 +176,24 @@ export async function linkWhatsApp(phone) { if (cfg?.key) await rpc('horizon_wa_
 export async function jarvis(message, id) {
   if (!cfg?.key) throw new Error('Active la synchronisation (Réglages) pour parler à Jarvis');
   await syncNow();
-  const r = await fetch(`${SUPABASE_URL}/functions/v1/horizon-ai`, { method: 'POST', headers: H, body: JSON.stringify({ key: cfg.key, mode: 'chat', message, id }) });
+  const r = await fetch(`${SUPABASE_URL}/functions/v1/horizon-ai`, { method: 'POST', headers: H, body: JSON.stringify({ key: cfg.key, mode: 'chat', message, id, lang: getLang() }) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error || `Erreur ${r.status}`);
   return j;
+}
+
+/** État des automatisations côté serveur (Jarvis, bot WhatsApp, appareils push). */
+export async function automationStatus() {
+  if (!cfg?.key) return null;
+  const r = await fetch(`${SUPABASE_URL}/functions/v1/horizon-ai`, { method: 'POST', headers: H, body: JSON.stringify({ key: cfg.key, mode: 'status', lang: getLang() }) });
+  return r.ok ? r.json() : null;
 }
 
 /** Analyse IA du journal (serveur). */
 export async function analyze(days = 30) {
   if (!cfg?.key) throw new Error('Active la synchronisation pour utiliser l’analyse IA');
   await syncNow();
-  const r = await fetch(`${SUPABASE_URL}/functions/v1/horizon-ai`, { method: 'POST', headers: H, body: JSON.stringify({ key: cfg.key, days }) });
+  const r = await fetch(`${SUPABASE_URL}/functions/v1/horizon-ai`, { method: 'POST', headers: H, body: JSON.stringify({ key: cfg.key, days, lang: getLang() }) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error || `Erreur ${r.status}`);
   return j;

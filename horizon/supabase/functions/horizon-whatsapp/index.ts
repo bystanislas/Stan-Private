@@ -1,18 +1,35 @@
-// Bot WhatsApp (WhatsApp Business Cloud API) : pilote Horizon par message.
+// Bot WhatsApp (WhatsApp Business Cloud API) : pilote Horizon par message, en français ou en anglais (profile.lang).
 // GET = vérification du webhook Meta ; POST = messages entrants.
-import { admin, localNow, parseQuick, dailySummary, mutate, waSend, uid, type State } from "./shared.ts";
+import { admin, localNow, parseQuick, dailySummary, mutate, waSend, uid, langOf, tl, shortDate, type State } from "./shared.ts";
 import { ask, engine, quota } from "./jarvis.ts";
 
-const HELP = `*Horizon — commandes*
+const HELP = {
+  fr: `*Horizon — commandes*
 • ajoute <tâche>  ex : ajoute Appeler Awa demain 10h !!
 • tâches  → la liste du jour (numérotée)
 • fait <n°>  → coche la tâche n°
 • note / victoire / erreur / échec / difficulté / doute / question / leçon / idée <texte>
 • résumé  → le bilan du jour
 • jarvis <question>  → ton assistant IA (ou écris simplement ta question)
-• aide`;
+• english  → passer en anglais
+• aide`,
+  en: `*Horizon — commands*
+• add <task>  e.g. add Call Awa tomorrow 10am !!
+• tasks  → today's list (numbered)
+• done <#>  → check off task #
+• note / win / mistake / failure / difficulty / doubt / question / lesson / idea <text>
+• summary  → today's recap
+• jarvis <question>  → your AI assistant (or just type your question)
+• français  → switch to French
+• help`,
+};
 
-const JT: Record<string, string> = { note: "note", victoire: "victoire", erreur: "erreur", "échec": "echec", echec: "echec", "difficulté": "difficulte", difficulte: "difficulte", doute: "doute", question: "question", "leçon": "lecon", lecon: "lecon", "idée": "idee", idee: "idee", gratitude: "gratitude" };
+// Types de journal acceptés (FR et EN) → identifiant interne.
+const JT: Record<string, string> = {
+  note: "note", victoire: "victoire", erreur: "erreur", "échec": "echec", echec: "echec", "difficulté": "difficulte", difficulte: "difficulte", doute: "doute", question: "question", "leçon": "lecon", lecon: "lecon", "idée": "idee", idee: "idee", gratitude: "gratitude",
+  win: "victoire", mistake: "erreur", error: "erreur", failure: "echec", fail: "echec", difficulty: "difficulte", doubt: "doute", lesson: "lecon", idea: "idee",
+};
+const JT_LABEL: Record<string, [string, string]> = { note: ["Note", "Note"], victoire: ["Victoire", "Win"], erreur: ["Erreur", "Mistake"], echec: ["Échec", "Failure"], difficulte: ["Difficulté", "Difficulty"], doute: ["Doute", "Doubt"], question: ["Question", "Question"], lecon: ["Leçon", "Lesson"], idee: ["Idée", "Idea"], gratitude: ["Gratitude", "Gratitude"] };
 
 async function verifySignature(req: Request, raw: string) {
   const secret = Deno.env.get("WA_APP_SECRET");
@@ -29,35 +46,48 @@ const todayList = (s: State, today: string) =>
 
 async function handle(from: string, text: string) {
   const { data: link } = await admin.from("horizon_wa_links").select("space_id").eq("phone", from).maybeSingle();
-  if (!link) return waSend(from, "Ce numéro n’est pas encore lié à Horizon.\nOuvre l’app → Réglages → Synchronisation, renseigne ce numéro WhatsApp puis Enregistrer.");
-  const { data: sp } = await admin.from("horizon_spaces").select("tz").eq("id", link.space_id).single();
+  if (!link) {
+    return waSend(from, "Ce numéro n’est pas encore lié à Horizon.\nOuvre l’app → Réglages → Synchronisation, renseigne ce numéro WhatsApp puis Enregistrer.\n\n" +
+      "This number isn’t linked to Horizon yet.\nOpen the app → Settings → Sync, enter this WhatsApp number, then Save.");
+  }
+  const { data: sp } = await admin.from("horizon_spaces").select("tz,state").eq("id", link.space_id).single();
   const space = { id: link.space_id as string, tz: sp!.tz as string };
   const now = localNow(sp!.tz);
+  let lang = langOf(sp!.state);
+  const T = (fr: string, en: string) => tl(lang, fr, en);
   const msg = text.trim();
   const [first, ...rest] = msg.split(/\s+/);
-  const cmd = first.toLowerCase().replace(/[:,.]$/, "");
+  const cmd = first.toLowerCase().replace(/[:,.!]$/, "");
   const arg = rest.join(" ").trim();
 
-  if (["aide", "help", "menu", "?"].includes(cmd)) return waSend(from, HELP);
+  // Changement de langue (synchronisé avec l'app)
+  if (["english", "anglais", "français", "francais", "french"].includes(cmd) && !arg) {
+    lang = ["english", "anglais"].includes(cmd) ? "en" : "fr";
+    await mutate(link.space_id, (s) => { (s.profile ||= {}).lang = lang; });
+    return waSend(from, T("✅ Langue : français.", "✅ Language: English.") + "\n\n" + HELP[lang]);
+  }
 
-  if (["ajoute", "ajouter", "tâche", "tache", "+"].includes(cmd) && arg) {
+  if (["aide", "help", "menu", "?"].includes(cmd)) return waSend(from, HELP[lang]);
+
+  if (["ajoute", "ajouter", "tâche", "tache", "+", "add", "task", "todo"].includes(cmd) && arg) {
     let created: State;
     await mutate(link.space_id, (s) => {
       const p = parseQuick(arg, s, now.date, now.wd);
-      created = { id: uid(), created: new Date().toISOString(), ...p, done: false, remind: true, people: [], goalId: "" };
+      created = { id: uid(), created: new Date().toISOString(), ...p, done: false, remind: true, people: [], goalId: "", via: "whatsapp" };
       (s.tasks ||= []).unshift(created);
     });
-    return waSend(from, `✅ Ajoutée : *${created!.title}*\n📅 ${created!.due}${created!.time ? " à " + created!.time : ""}${created!.priority > 1 ? " · priorité " + (created!.priority === 3 ? "critique" : "haute") : ""}`);
+    const c = created!;
+    return waSend(from, `✅ ${T("Ajoutée", "Added")} : *${c.title}*\n📅 ${shortDate(lang, c.due)}${c.time ? T(" à ", " at ") + c.time : ""}${c.priority > 1 ? T(" · priorité ", " · priority ") + (c.priority === 3 ? T("critique", "critical") : T("haute", "high")) : ""}`);
   }
 
-  if (["tâches", "taches", "liste", "aujourd'hui", "aujourdhui", "today"].includes(cmd)) {
+  if (["tâches", "taches", "liste", "aujourd'hui", "aujourdhui", "today", "tasks", "list"].includes(cmd)) {
     const { data } = await admin.from("horizon_spaces").select("state").eq("id", link.space_id).single();
     const list = todayList(data!.state, now.date);
-    if (!list.length) return waSend(from, "Aucune tâche ouverte pour aujourd’hui. 🎯");
-    return waSend(from, "*Aujourd’hui*\n" + list.slice(0, 15).map((t: State, i: number) => `${i + 1}. ${t.title}${t.time ? " (" + t.time + ")" : ""}${t.due < now.date ? " ⚠️" : ""}`).join("\n") + "\n\nRéponds « fait 2 » pour cocher.");
+    if (!list.length) return waSend(from, T("Aucune tâche ouverte pour aujourd’hui. 🎯", "No open tasks for today. 🎯"));
+    return waSend(from, T("*Aujourd’hui*\n", "*Today*\n") + list.slice(0, 15).map((t: State, i: number) => `${i + 1}. ${t.title}${t.time ? " (" + t.time + ")" : ""}${t.due < now.date ? " ⚠️" : ""}`).join("\n") + T("\n\nRéponds « fait 2 » pour cocher.", "\n\nReply “done 2” to check one off."));
   }
 
-  if (["fait", "done", "ok"].includes(cmd) && /^\d+$/.test(arg)) {
+  if (["fait", "done", "ok", "fini", "check"].includes(cmd) && /^\d+$/.test(arg)) {
     let title = "";
     await mutate(link.space_id, (s) => {
       const t = todayList(s, now.date)[+arg - 1];
@@ -71,32 +101,33 @@ async function handle(from: string, text: string) {
         s.tasks.unshift({ ...t, id: uid(), done: false, doneAt: null, spawned: false, due: nx.toISOString().slice(0, 10) });
       }
     });
-    return waSend(from, title ? `🎉 Bravo ! *${title}* terminée.` : "Numéro introuvable. Envoie « tâches » pour la liste.");
+    return waSend(from, title ? T(`🎉 Bravo ! *${title}* terminée.`, `🎉 Well done! *${title}* completed.`) : T("Numéro introuvable. Envoie « tâches » pour la liste.", "Number not found. Send “tasks” for the list."));
   }
 
   if (JT[cmd] && arg) {
+    const type = JT[cmd];
     await mutate(link.space_id, (s) => {
-      (s.journal ||= []).unshift({ id: uid(), type: JT[cmd], date: now.date, text: arg, created: new Date().toISOString(), via: "whatsapp" });
+      (s.journal ||= []).unshift({ id: uid(), type, date: now.date, text: arg, created: new Date().toISOString(), via: "whatsapp" });
       s.xp = (s.xp || 0) + 5;
     });
-    return waSend(from, `📝 ${cmd.charAt(0).toUpperCase() + cmd.slice(1)} enregistrée dans ton journal.`);
+    return waSend(from, `📝 ${JT_LABEL[type][lang === "en" ? 1 : 0]} ${T("enregistrée dans ton journal.", "saved to your journal.")}`);
   }
 
-  if (["résumé", "resume", "bilan", "rapport"].includes(cmd)) {
+  if (["résumé", "resume", "bilan", "rapport", "summary", "recap", "report"].includes(cmd)) {
     const { data } = await admin.from("horizon_spaces").select("state").eq("id", link.space_id).single();
     return waSend(from, dailySummary(data!.state, now.date));
   }
 
   // Tout le reste (ou « jarvis … ») part à Jarvis, qui peut répondre et agir.
   const question = ["jarvis", "j"].includes(cmd) ? arg : msg;
-  if (!question || !engine()) return waSend(from, "Je n’ai pas compris. 🤔\n\n" + HELP);
-  if (!(await quota(space.id, `jv:${now.date}:`, 100))) return waSend(from, "Limite de 100 messages Jarvis aujourd’hui atteinte.");
+  if (!question || !engine()) return waSend(from, T("Je n’ai pas compris. 🤔\n\n", "I didn’t get that. 🤔\n\n") + HELP[lang]);
+  if (!(await quota(space.id, `jv:${now.date}:`, 100))) return waSend(from, T("Limite de 100 messages Jarvis aujourd’hui atteinte.", "Daily limit of 100 Jarvis messages reached."));
   try {
     const r = await ask(space, question, "whatsapp");
     return waSend(from, r.text.replace(/\*\*/g, "*").replace(/^#+\s*/gm, ""));
   } catch (e) {
     console.error("jarvis wa", String(e));
-    return waSend(from, "Jarvis est momentanément indisponible. Réessaie dans un instant.\n\n" + HELP);
+    return waSend(from, T("Jarvis est momentanément indisponible. Réessaie dans un instant.\n\n", "Jarvis is temporarily unavailable. Try again in a moment.\n\n") + HELP[lang]);
   }
 }
 
@@ -114,7 +145,7 @@ Deno.serve(async (req) => {
       const body = JSON.parse(raw);
       for (const entry of body.entry || []) for (const ch of entry.changes || []) for (const m of ch.value?.messages || []) {
         if (m.type === "text") await handle(m.from, m.text.body);
-        else await waSend(m.from, "Envoie un message texte (les notes vocales WhatsApp ne sont pas encore prises en charge).\n\n" + HELP);
+        else await waSend(m.from, "Envoie un message texte (les notes vocales ne sont pas encore prises en charge).\nPlease send a text message (voice notes aren’t supported yet).");
       }
     } catch (e) { console.error("wa", String(e)); }
   })();

@@ -1,5 +1,10 @@
 // Bibliothèque de modèles : plans prêts à l'emploi, dates relatives à aujourd'hui.
 import { uid, ymd, addDays, isoWeek, monthKey, startOfWeek } from './utils.js';
+import { getLang, L } from './i18n.js';
+import { TPL_EN } from './templates-en.js';
+
+/** Texte du modèle dans la langue courante (source FR → EN). */
+const tx = (s) => (s && getLang() === 'en' ? TPL_EN[s] ?? s : s);
 
 const day = (n) => ymd(addDays(new Date(), n));
 const mon = (w = 0) => ymd(addDays(startOfWeek(new Date()), 7 * w)); // lundi de la semaine +w
@@ -185,7 +190,13 @@ const TPL = [
   },
 ];
 
-export const TEMPLATES = TPL.map(({ data, ...meta }) => ({ ...meta, counts: Object.fromEntries(Object.entries(data).map(([k, v]) => [k, v.length])), data }));
+export const TEMPLATES = TPL.map(({ data, name, desc, ...meta }) => ({
+  ...meta,
+  get name() { return tx(name); },
+  get desc() { return tx(desc); },
+  counts: Object.fromEntries(Object.entries(data).map(([k, v]) => [k, v.length])),
+  get data() { return Object.fromEntries(Object.entries(data).map(([k, v]) => [k, v.map((o) => ({ ...o, title: tx(o.title) }))])); },
+}));
 
 function resolveDue(d) {
   if (d == null) return '';
@@ -203,15 +214,15 @@ export function buildTemplate(id) {
   const now = new Date(), created = now.toISOString(), map = {};
   const D = t.data, out = { visions: [], goals: [], projects: [], tasks: [], habits: [], journal: [] };
   const mk = (o) => { const nid = uid(); if (o.key) map[o.key] = nid; return nid; };
-  (D.visions || []).forEach((v) => out.visions.push({ id: mk(v), created, title: v.title, area: v.area, why: v.why || '' }));
-  (D.projects || []).forEach((p) => out.projects.push({ id: mk(p), created, title: p.title, status: p.status || 'todo', area: p.area, desc: p.desc || '', due: resolveDue(p.due), people: [] }));
+  (D.visions || []).forEach((v) => out.visions.push({ id: mk(v), created, title: tx(v.title), area: v.area, why: tx(v.why) || '' }));
+  (D.projects || []).forEach((p) => out.projects.push({ id: mk(p), created, title: tx(p.title), status: p.status || 'todo', area: p.area, desc: tx(p.desc) || '', due: resolveDue(p.due), people: [] }));
   (D.goals || []).forEach((g) => {
     const period = g.horizon === 'year' ? year() : g.horizon === 'month' ? monthKey(now) : isoWeek(now);
-    out.goals.push({ id: mk(g), created, title: g.title, horizon: g.horizon, period, area: g.area, visionId: map[g.visionId] || '', target: g.target ?? null, current: g.current ?? null, progress: 0, due: resolveDue(g.due) });
+    out.goals.push({ id: mk(g), created, title: tx(g.title), horizon: g.horizon, period, area: g.area, visionId: map[g.visionId] || '', target: g.target ?? null, current: g.current ?? null, progress: 0, due: resolveDue(g.due) });
   });
-  (D.tasks || []).forEach((x) => out.tasks.push({ id: uid(), created, title: x.title, due: resolveDue(x.due), time: x.time || '', priority: x.priority || 1, recur: x.recur || 'none', projectId: map[x.projectId] || '', goalId: map[x.goalId] || '', done: false, remind: true, people: [] }));
-  (D.habits || []).forEach((h) => out.habits.push({ id: uid(), created, title: h.title, log: {} }));
-  out.journal.push({ id: uid(), created, type: 'note', date: ymd(now), text: `Modèle « ${t.name} » appliqué. Adapte les titres, dates et cibles à ta situation.` });
+  (D.tasks || []).forEach((x) => out.tasks.push({ id: uid(), created, title: tx(x.title), due: resolveDue(x.due), time: x.time || '', priority: x.priority || 1, recur: x.recur || 'none', projectId: map[x.projectId] || '', goalId: map[x.goalId] || '', done: false, remind: true, people: [] }));
+  (D.habits || []).forEach((h) => out.habits.push({ id: uid(), created, title: tx(h.title), log: {} }));
+  out.journal.push({ id: uid(), created, type: 'note', date: ymd(now), text: L(`Modèle « ${t.name} » appliqué. Adapte les titres, dates et cibles à ta situation.`, `Template “${tx(t.name)}” applied. Adapt titles, dates and targets to your situation.`) });
   return out;
 }
 export { mon };

@@ -3,7 +3,7 @@
 // répond en conversation et agit (tâches, journal, rendez-vous) via un bloc d'actions JSON exécuté ici.
 // Partagé par horizon-ai (app) et horizon-whatsapp (bot). Copié en `jarvis.ts` par scripts/sync-shared.sh.
 import Anthropic from "npm:@anthropic-ai/sdk@1.22.0";
-import { admin, mutate, parseQuick, localNow, addDaysStr, uid, type State } from "./shared.ts";
+import { admin, mutate, parseQuick, localNow, addDaysStr, uid, langOf, tl, type Lang, type State } from "./shared.ts";
 
 export const MODEL = "claude-opus-5-5";
 const ANANSE_URL = Deno.env.get("ANANSE_MCP_URL") || "https://apexia.apxafrica.com/api/mcp";
@@ -12,18 +12,19 @@ const ANANSE_URL = Deno.env.get("ANANSE_MCP_URL") || "https://apexia.apxafrica.c
 export const engine = () => (Deno.env.get("ANANSE_TOKEN") ? "ananse" : Deno.env.get("ANTHROPIC_API_KEY") ? "claude" : null);
 
 /** Génère une réponse texte. `depth` : rapide (conversation) ou approfondi (analyse). */
-export async function complete(system: string, user: string, depth: "chat" | "deep" = "chat"): Promise<string> {
+export async function complete(system: string, user: string, depth: "chat" | "deep" = "chat", lang: Lang = "fr"): Promise<string> {
+  const T = (fr: string, en: string) => tl(lang, fr, en);
   const e = engine();
   if (e === "ananse") {
     const r = await fetch(ANANSE_URL, {
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream", Authorization: "Bearer " + Deno.env.get("ANANSE_TOKEN") },
-      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "apex_chat", arguments: { prompt: `${system}\n\n---\n\n${user}`, mode: depth === "deep" ? "deep" : "balanced", lang: "fr" } } }),
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "apex_chat", arguments: { prompt: `${system}\n\n---\n\n${user}`, mode: depth === "deep" ? "deep" : "balanced", lang } } }),
       signal: AbortSignal.timeout(140_000),
     });
     const j = await r.json().catch(() => ({}));
-    if (r.status === 401) throw new Error("Jeton ANANSE refusé (ANANSE_TOKEN ≠ MCP_TOKEN du projet Vercel « chat »).");
-    if (!r.ok || j.error) throw new Error("ANANSE indisponible : " + (j.error?.message || r.status));
+    if (r.status === 401) throw new Error(T("Jeton ANANSE refusé (ANANSE_TOKEN ≠ MCP_TOKEN du projet Vercel « chat »).", "ANANSE token rejected (ANANSE_TOKEN ≠ MCP_TOKEN of the Vercel “chat” project)."));
+    if (!r.ok || j.error) throw new Error(T("ANANSE indisponible : ", "ANANSE unavailable: ") + (j.error?.message || r.status));
     // deno-lint-ignore no-explicit-any
     const text = (j.result?.content || []).filter((c: any) => c.type === "text").map((c: any) => c.text).join("\n").trim();
     if (j.result?.isError) throw new Error(text.replace(/^⚠️\s*/, "") || "Erreur ANANSE");
@@ -36,17 +37,20 @@ export async function complete(system: string, user: string, depth: "chat" | "de
       system, messages: [{ role: "user", content: user }],
       // deno-lint-ignore no-explicit-any
     } as any);
-    if (msg.stop_reason === "refusal") return "Je ne peux pas répondre à cette demande.";
+    if (msg.stop_reason === "refusal") return T("Je ne peux pas répondre à cette demande.", "I can’t answer that request.");
     // deno-lint-ignore no-explicit-any
     return (msg.content as any[]).filter((b) => b.type === "text").map((b) => b.text).join("\n").trim();
   }
-  throw new Error("Jarvis n’est pas encore connecté : ajoute le secret ANANSE_TOKEN dans Supabase → Edge Functions → Secrets.");
+  throw new Error(notConnected(lang));
 }
+export const notConnected = (lang: Lang) => tl(lang, "Jarvis n’est pas encore connecté : ajoute le secret ANANSE_TOKEN dans Supabase → Edge Functions → Secrets.", "Jarvis isn’t connected yet: add the ANANSE_TOKEN secret in Supabase → Edge Functions → Secrets.");
+/** Consigne de langue ajoutée aux prompts (les consignes restent en français, la réponse suit la langue du profil). */
+export const replyIn = (lang: Lang) => tl(lang, "\nLANGUE DE RÉPONSE : français.", "\nREPLY LANGUAGE: English. Always answer in natural, fluent English, even though these instructions are in French.");
 const DAYS = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
 const JTYPES = ["note", "victoire", "erreur", "echec", "difficulte", "doute", "question", "lecon", "idee", "gratitude"];
 
 export const PERSONA = `Tu es Jarvis, l'assistant personnel d'exécution intégré à Horizon (vision board, objectifs, tâches, agenda, journal).
-Style : français, direct, chaleureux mais exigeant, comme un chef de cabinet senior. Phrases courtes. Pas de flatterie, pas de remplissage.
+Style : direct, chaleureux mais exigeant, comme un chef de cabinet senior. Phrases courtes. Pas de flatterie, pas de remplissage.
 Tu connais le contexte de l'utilisateur ci-dessous (planning, objectifs, projets, journal, relances). Appuie-toi dessus, cite des éléments précis.
 Tu peux AGIR dans Horizon. Quand l'utilisateur te demande d'ajouter, planifier, noter, replanifier ou cocher quelque chose, termine ta réponse par un bloc :
 \`\`\`actions
@@ -95,36 +99,36 @@ Check-ins :\n${ck.join("\n") || "aucun"}
 </contexte>`;
 }
 
-export async function runTool(spaceId: string, tz: string, name: string, input: State): Promise<string> {
-  const now = localNow(tz);
+export async function runTool(spaceId: string, tz: string, name: string, input: State, lang: Lang = "fr"): Promise<string> {
+  const now = localNow(tz), T = (fr: string, en: string) => tl(lang, fr, en);
   let out = "ok";
   await mutate(spaceId, (s) => {
     const at = new Date().toISOString();
     if (name === "add_task") {
       const p = parseQuick(String(input.text || ""), s, now.date, now.wd);
-      if (!p.title) { out = "titre vide"; return; }
+      if (!p.title) { out = T("titre vide", "empty title"); return; }
       (s.tasks ||= []).unshift({ id: uid(), created: at, ...p, done: false, remind: true, people: [], goalId: "", via: "jarvis" });
-      out = `Tâche créée : ${p.title} (${p.due}${p.time ? " " + p.time : ""})`;
+      out = T("Tâche créée : ", "Task created: ") + `${p.title} (${p.due}${p.time ? " " + p.time : ""})`;
     } else if (name === "complete_task") {
       const t = (s.tasks || []).find((x: State) => x.id === input.id);
-      if (!t) { out = "tâche introuvable"; return; }
+      if (!t) { out = T("tâche introuvable", "task not found"); return; }
       t.done = true; t.doneAt = at; s.xp = (s.xp || 0) + 10 + ((t.priority || 1) - 1) * 5;
-      out = `Terminée : ${t.title}`;
+      out = T("Terminée : ", "Done: ") + t.title;
     } else if (name === "reschedule_task") {
       const t = (s.tasks || []).find((x: State) => x.id === input.id);
-      if (!t || !/^\d{4}-\d{2}-\d{2}$/.test(input.due)) { out = "tâche ou date invalide"; return; }
+      if (!t || !/^\d{4}-\d{2}-\d{2}$/.test(input.due)) { out = T("tâche ou date invalide", "invalid task or date"); return; }
       t.due = input.due; if (input.time !== undefined) t.time = /^\d{2}:\d{2}$/.test(input.time) ? input.time : "";
-      out = `Replanifiée : ${t.title} → ${t.due}${t.time ? " " + t.time : ""}`;
+      out = T("Replanifiée : ", "Rescheduled: ") + `${t.title} → ${t.due}${t.time ? " " + t.time : ""}`;
     } else if (name === "add_journal") {
-      if (!JTYPES.includes(input.type) || !input.text) { out = "entrée invalide"; return; }
+      if (!JTYPES.includes(input.type) || !input.text) { out = T("entrée invalide", "invalid entry"); return; }
       (s.journal ||= []).unshift({ id: uid(), type: input.type, date: now.date, text: input.text, created: at, via: "jarvis" });
       s.xp = (s.xp || 0) + 5;
-      out = `Journal (${input.type}) : ${String(input.text).slice(0, 80)}`;
+      out = `Journal (${input.type})${T(" : ", ": ")}${String(input.text).slice(0, 80)}`;
     } else if (name === "add_event") {
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date) || !input.title) { out = "rendez-vous invalide"; return; }
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date) || !input.title) { out = T("rendez-vous invalide", "invalid appointment"); return; }
       (s.events ||= []).unshift({ id: uid(), created: at, title: input.title, date: input.date, time: /^\d{2}:\d{2}$/.test(input.time || "") ? input.time : "", location: input.location || "", via: "jarvis" });
-      out = `Rendez-vous : ${input.title} le ${input.date}${input.time ? " à " + input.time : ""}`;
-    } else out = "outil inconnu";
+      out = T(`Rendez-vous : ${input.title} le ${input.date}${input.time ? " à " + input.time : ""}`, `Appointment: ${input.title} on ${input.date}${input.time ? " at " + input.time : ""}`);
+    } else out = T("outil inconnu", "unknown tool");
   });
   return out;
 }
@@ -143,9 +147,10 @@ export interface Turn { id: string; role: "user" | "assistant"; text: string; at
  * Pose une question à Jarvis. Utilise l'historique partagé (state.jarvis), exécute les outils,
  * puis enregistre l'échange dans l'espace (synchronisé sur tous les appareils).
  */
-export async function ask(space: { id: string; tz: string }, question: string, via: "app" | "whatsapp", userMsgId?: string) {
+export async function ask(space: { id: string; tz: string }, question: string, via: "app" | "whatsapp", userMsgId?: string, langOverride?: unknown) {
   const { data } = await admin.from("horizon_spaces").select("state").eq("id", space.id).single();
   const s = data!.state || {};
+  const lang = langOf(s, langOverride), T = (fr: string, en: string) => tl(lang, fr, en);
   const history = ((s.jarvis || []) as Turn[]).slice(-12);
   const messages: State[] = [];
   for (const h of history) {
@@ -156,9 +161,9 @@ export async function ask(space: { id: string; tz: string }, question: string, v
   if (messages.length && messages[messages.length - 1].role === "user") messages[messages.length - 1].content += "\n\n" + question;
   else messages.push({ role: "user", content: question });
 
-  const system = PERSONA + (via === "whatsapp" ? "\nCanal : WhatsApp (texte brut, *gras* avec astérisques simples, pas de titres #)." : "\nCanal : application.") + "\n\n" + context(s, space.tz);
+  const system = PERSONA + replyIn(lang) + (via === "whatsapp" ? "\nCanal : WhatsApp (texte brut, *gras* avec astérisques simples, pas de titres #)." : "\nCanal : application.") + "\n\n" + context(s, space.tz);
   const convo = messages.map((m) => `${m.role === "user" ? "Utilisateur" : "Jarvis"} : ${m.content}`).join("\n\n");
-  const raw = await complete(system, `<conversation>\n${convo}\n</conversation>\n\nRéponds au dernier message de l'utilisateur, en tant que Jarvis.`);
+  const raw = await complete(system, `<conversation>\n${convo}\n</conversation>\n\nRéponds au dernier message de l'utilisateur, en tant que Jarvis.${replyIn(lang)}`, "chat", lang);
   const actions: string[] = [];
   let text = raw;
   const m = /```actions\s*([\s\S]*?)```/i.exec(raw);
@@ -166,10 +171,10 @@ export async function ask(space: { id: string; tz: string }, question: string, v
     text = raw.replace(m[0], "").trim();
     try {
       const list = JSON.parse(m[1]);
-      for (const a of (Array.isArray(list) ? list : [list]).slice(0, 8)) if (a && typeof a.action === "string") actions.push(await runTool(space.id, space.tz, a.action, a));
-    } catch { actions.push("actions illisibles — rien n’a été modifié"); }
+      for (const a of (Array.isArray(list) ? list : [list]).slice(0, 8)) if (a && typeof a.action === "string") actions.push(await runTool(space.id, space.tz, a.action, a, lang));
+    } catch { actions.push(T("actions illisibles — rien n’a été modifié", "unreadable actions — nothing was changed")); }
   }
-  if (!text) text = actions.length ? "C’est fait." : "Je n’ai pas de réponse pour l’instant.";
+  if (!text) text = actions.length ? T("C’est fait.", "Done.") : T("Je n’ai pas de réponse pour l’instant.", "I don’t have an answer right now.");
   if (actions.length) text += "\n\n" + actions.map((a) => "✓ " + a).join("\n");
   const at = new Date().toISOString();
   const added: Turn[] = [
@@ -177,5 +182,5 @@ export async function ask(space: { id: string; tz: string }, question: string, v
     { id: uid(), role: "assistant", text, at, via },
   ];
   await mutate(space.id, (st) => { st.jarvis = [...(st.jarvis || []).filter((t: Turn) => !added.some((a) => a.id === t.id)), ...added].slice(-60); });
-  return { text, actions, added };
+  return { text, actions, added, lang };
 }

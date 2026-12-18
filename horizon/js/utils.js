@@ -1,4 +1,5 @@
 // Utilitaires purs : dates (locale), DOM, formatage.
+import { L, locale } from './i18n.js';
 export const $ = (s, r = document) => r.querySelector(s);
 export const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -18,7 +19,7 @@ export function isoWeek(d) {
 }
 export const monthKey = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const F = (o) => new Intl.DateTimeFormat('fr-FR', o);
+const F = (o) => new Intl.DateTimeFormat(locale(), o);
 export const fDay = (s) => F({ weekday: 'short', day: 'numeric', month: 'short' }).format(parseYmd(s));
 export const fShort = (s) => F({ day: 'numeric', month: 'short' }).format(parseYmd(s));
 export const fLong = (d) => F({ weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(d);
@@ -30,19 +31,21 @@ export const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
 export const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 export function relDay(s) {
   const n = daysBetween(ymd(), s);
-  if (n === 0) return "Aujourd'hui";
-  if (n === 1) return 'Demain';
-  if (n === -1) return 'Hier';
+  if (n === 0) return L("Aujourd'hui", 'Today');
+  if (n === 1) return L('Demain', 'Tomorrow');
+  if (n === -1) return L('Hier', 'Yesterday');
   if (n > 1 && n < 7) return cap(fWeekday(parseYmd(s)));
   return fDay(s);
 }
 export function countdown(s) {
   const n = daysBetween(ymd(), s);
-  if (n === 0) return "Aujourd'hui";
-  return n > 0 ? `J-${n}` : `${-n} j de retard`;
+  if (n === 0) return L("Aujourd'hui", 'Today');
+  return n > 0 ? L(`J-${n}`, `D-${n}`) : L(`${-n} j de retard`, `${-n} d overdue`);
 }
 export const initials = (n) => (n || '?').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('');
-export const nf = (n) => new Intl.NumberFormat('fr-FR').format(n);
+export const nf = (n) => new Intl.NumberFormat(locale()).format(n);
+/** Initiales des jours (lundi → dimanche) dans la langue courante. */
+export const weekdayInitials = () => [...Array(7)].map((_, i) => F({ weekday: 'narrow' }).format(new Date(2024, 0, 1 + i)));
 
 /** Mini-rendu Markdown (titres, listes, tableaux, citations, gras/italique/code, liens) — texte échappé d'abord. */
 export function md(src) {

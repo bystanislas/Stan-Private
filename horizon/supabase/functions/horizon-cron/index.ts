@@ -1,7 +1,7 @@
 // Minuteur (appelé chaque minute par pg_cron) : rappels, brief du matin, résumé du soir.
 // Envoie des notifications Web Push (app fermée) et, si configuré, le résumé sur WhatsApp.
 import webpush from "npm:web-push@3.6.7";
-import { admin, config, localNow, dailySummary, once, waSend, type State } from "./shared.ts";
+import { admin, config, localNow, dailySummary, once, waSend, langOf, tl, type State } from "./shared.ts";
 
 Deno.serve(async (req) => {
   if (req.headers.get("x-cron-secret") !== (await config("cron_secret"))) return new Response("forbidden", { status: 403 });
@@ -17,6 +17,7 @@ Deno.serve(async (req) => {
   for (const sp of spaces || []) {
     const s: State = sp.state || {};
     const P = s.profile || {};
+    const lg = langOf(s), T = (fr: string, en: string) => tl(lg, fr, en);
     const now = localNow(sp.tz);
     const today = now.date, lead = +(P.remindLead ?? 10);
     const out: { k: string; title: string; body: string; url: string }[] = [];
@@ -24,22 +25,22 @@ Deno.serve(async (req) => {
     for (const t of s.tasks || []) {
       if (t.done || t.due !== today || !t.time || t.remind === false) continue;
       const [h, m] = t.time.split(":").map(Number), at = h * 60 + m;
-      if (now.min >= at - lead && now.min <= at + 30) out.push({ k: `t:${t.id}:${today}`, title: `Rappel · ${t.time}`, body: t.title, url: "./#/tasks" });
+      if (now.min >= at - lead && now.min <= at + 30) out.push({ k: `t:${t.id}:${today}`, title: T(`Rappel · ${t.time}`, `Reminder · ${t.time}`), body: t.title, url: "./#/tasks" });
     }
     for (const e of s.events || []) {
       if (e.date !== today || !e.time) continue;
       const [h, m] = e.time.split(":").map(Number), at = h * 60 + m;
-      if (now.min >= at - lead && now.min <= at + 30) out.push({ k: `e:${e.id}:${today}`, title: `Rendez-vous · ${e.time}`, body: e.title + (e.location ? " — " + e.location : ""), url: "./#/agenda" });
+      if (now.min >= at - lead && now.min <= at + 30) out.push({ k: `e:${e.id}:${today}`, title: T(`Rendez-vous · ${e.time}`, `Appointment · ${e.time}`), body: e.title + (e.location ? " — " + e.location : ""), url: "./#/agenda" });
     }
     if (now.h === +(P.morningHour ?? 7)) {
       const n = (s.tasks || []).filter((t: State) => !t.done && t.due && t.due <= today).length;
       const ev = (s.events || []).filter((e: State) => e.date === today).length;
-      out.push({ k: `m:${today}`, title: "Ton plan du jour", body: `${n} tâche(s), ${ev} rendez-vous. Concentre-toi sur l’essentiel.`, url: "./#/today" });
+      out.push({ k: `m:${today}`, title: T("Ton plan du jour", "Your plan for today"), body: T(`${n} tâche(s), ${ev} rendez-vous. Concentre-toi sur l’essentiel.`, `${n} task(s), ${ev} appointment(s). Focus on what matters.`), url: "./#/today" });
     }
     let summary = "";
     if (now.h === +(P.summaryHour ?? 21)) {
       summary = dailySummary(s, today);
-      out.push({ k: `s:${today}`, title: "Résumé du jour prêt", body: "Touchez pour le consulter et l’envoyer.", url: "./#/reports?k=day" });
+      out.push({ k: `s:${today}`, title: T("Résumé du jour prêt", "Daily summary ready"), body: T("Touchez pour le consulter et l’envoyer.", "Tap to view and send it."), url: "./#/reports?k=day" });
     }
 
     for (const n of out) {

@@ -1,38 +1,39 @@
 // Cœur métier : état, persistance, statistiques, gamification, automatisations, rapports, intégrations.
 import { kvGet, kvSet } from './db.js';
+import { L } from './i18n.js';
 import { uid, ymd, parseYmd, addDays, addMonths, startOfWeek, isoWeek, monthKey, pct, pad, fLong, fMonth, fShort, nf } from './utils.js';
 
 export const AREAS = [
-  { id: 'carriere', label: 'Carrière & Business', color: '#0F766E' },
-  { id: 'finances', label: 'Finances', color: '#B7791F' },
-  { id: 'sante', label: 'Santé & Énergie', color: '#2F855A' },
-  { id: 'relations', label: 'Relations', color: '#C05621' },
-  { id: 'famille', label: 'Famille', color: '#B83280' },
-  { id: 'perso', label: 'Développement perso', color: '#5A67D8' },
-  { id: 'spirit', label: 'Spiritualité', color: '#6B46C1' },
-  { id: 'loisirs', label: 'Voyages & Loisirs', color: '#2B6CB0' },
+  { id: 'carriere', get label() { return L('Carrière & Business', 'Career & Business'); }, color: '#0F766E' },
+  { id: 'finances', get label() { return L('Finances', 'Finances'); }, color: '#B7791F' },
+  { id: 'sante', get label() { return L('Santé & Énergie', 'Health & Energy'); }, color: '#2F855A' },
+  { id: 'relations', get label() { return L('Relations', 'Relationships'); }, color: '#C05621' },
+  { id: 'famille', get label() { return L('Famille', 'Family'); }, color: '#B83280' },
+  { id: 'perso', get label() { return L('Développement perso', 'Personal growth'); }, color: '#5A67D8' },
+  { id: 'spirit', get label() { return L('Spiritualité', 'Spirituality'); }, color: '#6B46C1' },
+  { id: 'loisirs', get label() { return L('Voyages & Loisirs', 'Travel & Leisure'); }, color: '#2B6CB0' },
 ];
 export const area = (id) => AREAS.find((a) => a.id === id) || AREAS[0];
 
 export const JTYPES = {
-  note: { label: 'Note', icon: 'note', color: '#64748B' },
-  victoire: { label: 'Victoire', icon: 'trophy', color: '#0F766E' },
-  erreur: { label: 'Erreur', icon: 'alert', color: '#C2410C' },
-  echec: { label: 'Échec', icon: 'xcircle', color: '#B91C1C' },
-  difficulte: { label: 'Difficulté', icon: 'mountain', color: '#B45309' },
-  doute: { label: 'Doute', icon: 'help', color: '#7C3AED' },
-  question: { label: 'Question', icon: 'help', color: '#2563EB' },
-  lecon: { label: 'Leçon apprise', icon: 'bulb', color: '#CA8A04' },
-  idee: { label: 'Idée', icon: 'sparkles', color: '#0891B2' },
-  gratitude: { label: 'Gratitude', icon: 'heart', color: '#DB2777' },
-  resume: { label: 'Résumé auto', icon: 'sparkles', color: '#0F3D33' },
-  ia: { label: 'Analyse Jarvis', icon: 'sparkles', color: '#7C3AED' },
+  note: { get label() { return L('Note', 'Note'); }, icon: 'note', color: '#64748B' },
+  victoire: { get label() { return L('Victoire', 'Win'); }, icon: 'trophy', color: '#0F766E' },
+  erreur: { get label() { return L('Erreur', 'Mistake'); }, icon: 'alert', color: '#C2410C' },
+  echec: { get label() { return L('Échec', 'Failure'); }, icon: 'xcircle', color: '#B91C1C' },
+  difficulte: { get label() { return L('Difficulté', 'Difficulty'); }, icon: 'mountain', color: '#B45309' },
+  doute: { get label() { return L('Doute', 'Doubt'); }, icon: 'help', color: '#7C3AED' },
+  question: { get label() { return L('Question', 'Question'); }, icon: 'help', color: '#2563EB' },
+  lecon: { get label() { return L('Leçon apprise', 'Lesson learned'); }, icon: 'bulb', color: '#CA8A04' },
+  idee: { get label() { return L('Idée', 'Idea'); }, icon: 'sparkles', color: '#0891B2' },
+  gratitude: { get label() { return L('Gratitude', 'Gratitude'); }, icon: 'heart', color: '#DB2777' },
+  resume: { get label() { return L('Résumé auto', 'Auto summary'); }, icon: 'sparkles', color: '#0F3D33' },
+  ia: { get label() { return L('Analyse Jarvis', 'Jarvis analysis'); }, icon: 'sparkles', color: '#7C3AED' },
 };
 
 const DEFAULT = () => ({
   version: 1,
   onboarded: false,
-  profile: { name: '', whatsapp: '', email: '', morningHour: 7, summaryHour: 21, remindLead: 10, webhook: '', theme: 'auto', word: '', yearTheme: '', autoWebhook: true },
+  profile: { name: '', whatsapp: '', email: '', morningHour: 7, summaryHour: 21, remindLead: 10, webhook: '', theme: 'auto', lang: '', word: '', yearTheme: '', autoWebhook: true },
   visions: [], goals: [], projects: [], tasks: [], events: [], journal: [], people: [], habits: [],
   checkins: {}, reviews: {}, reports: [],
   xp: 0,
@@ -43,10 +44,11 @@ export let S = DEFAULT();
 const listeners = new Set();
 export const onChange = (fn) => listeners.add(fn);
 let saveTimer;
-export function commit() {
+/** Sauvegarde + notifie. opts.quiet : pas de re-rendu de la vue (la synchro, elle, part quand même). */
+export function commit(opts = {}) {
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => kvSet('state', JSON.parse(JSON.stringify(S))), 120);
-  listeners.forEach((fn) => fn());
+  listeners.forEach((fn) => fn(opts));
 }
 export async function load() {
   const saved = await kvGet('state');
@@ -66,11 +68,11 @@ export function upsert(col, obj) {
 export function remove(col, id) { S[col] = S[col].filter((x) => x.id !== id); commit(); }
 
 /* ---------- Gamification ---------- */
-const TITLES = ['Initié', 'Apprenti', 'Bâtisseur', 'Stratège', 'Accompli', 'Visionnaire', 'Maître', 'Légende'];
+const TITLES = () => L(['Initié', 'Apprenti', 'Bâtisseur', 'Stratège', 'Accompli', 'Visionnaire', 'Maître', 'Légende'], ['Initiate', 'Apprentice', 'Builder', 'Strategist', 'Achiever', 'Visionary', 'Master', 'Legend']);
 export function levelInfo(xp = S.xp) {
   const level = Math.floor((1 + Math.sqrt(1 + xp / 12.5)) / 2);
   const base = 50 * level * (level - 1), next = 50 * (level + 1) * level;
-  return { level, xp, base, next, progress: pct(xp - base, next - base), title: TITLES[Math.min(TITLES.length - 1, Math.floor((level - 1) / 2))] };
+  return { level, xp, base, next, progress: pct(xp - base, next - base), title: TITLES()[Math.min(7, Math.floor((level - 1) / 2))] };
 }
 let levelUpHook = () => {};
 export const onLevelUp = (fn) => (levelUpHook = fn);
@@ -107,7 +109,8 @@ function autoCompleteProject(pid) {
 }
 
 const DAYS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
-/** Saisie naturelle : « Appeler Awa demain 10h !! #Projet chaque semaine » */
+const DAYS_EN = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+/** Saisie naturelle FR/EN : « Appeler Awa demain 10h !! #Projet chaque semaine » · « Call Awa tomorrow 10am !! #Project every week » */
 export function parseQuick(text) {
   let t = ' ' + text + ' ', due = null, time = null, priority = 1, projectId = null, recur = 'none';
   const now = new Date();
@@ -118,18 +121,23 @@ export function parseQuick(text) {
     const pr = S.projects.find((x) => x.title.toLowerCase().replace(/\s+/g, '').startsWith(k));
     if (pr) projectId = pr.id;
   });
-  rx(/\s(chaque jour|tous les jours|quotidien(?:ne)?)(?=\s)/i, () => (recur = 'daily'));
-  rx(/\s(chaque semaine|toutes les semaines|hebdo(?:madaire)?)(?=\s)/i, () => (recur = 'weekly'));
-  rx(/\s(chaque mois|tous les mois|mensuel(?:le)?)(?=\s)/i, () => (recur = 'monthly'));
-  rx(/\s(?:à\s)?(\d{1,2})(?:h|:)(\d{2})?(?=\s)/i, (m, h, mi) => { if (+h < 24) time = `${pad(+h)}:${mi || '00'}`; });
-  rx(/\saujourd'?hui(?=\s)/i, () => (due = ymd(now)));
-  rx(/\sapr[eè]s-demain(?=\s)/i, () => (due = ymd(addDays(now, 2))));
-  rx(/\sdemain(?=\s)/i, () => (due = ymd(addDays(now, 1))));
-  rx(new RegExp('\\s(?:ce\\s|le\\s)?(' + DAYS.join('|') + ')(?:\\sprochain)?(?=\\s)', 'i'), (m, d) => {
-    const n = (DAYS.indexOf(d.toLowerCase()) - now.getDay() + 7) % 7 || 7;
+  rx(/\s(chaque jour|tous les jours|quotidien(?:ne)?|every day|daily)(?=\s)/i, () => (recur = 'daily'));
+  rx(/\s(chaque semaine|toutes les semaines|hebdo(?:madaire)?|every week|weekly)(?=\s)/i, () => (recur = 'weekly'));
+  rx(/\s(chaque mois|tous les mois|mensuel(?:le)?|every month|monthly)(?=\s)/i, () => (recur = 'monthly'));
+  rx(/\s(?:at\s)?(\d{1,2})(?::(\d{2}))?\s?(am|pm)(?=\s)/i, (m, h, mi, ap) => { let H = +h % 12; if (ap.toLowerCase() === 'pm') H += 12; if (+h <= 12) time = `${pad(H)}:${mi || '00'}`; });
+  rx(/\s(?:à\s|at\s)?(\d{1,2})(?:h|:)(\d{2})?(?=\s)/i, (m, h, mi) => { if (+h < 24) time = `${pad(+h)}:${mi || '00'}`; });
+  rx(/\s(?:aujourd'?hui|today|tonight)(?=\s)/i, () => (due = ymd(now)));
+  rx(/\s(?:apr[eè]s-demain|the day after tomorrow|day after tomorrow)(?=\s)/i, () => (due = ymd(addDays(now, 2))));
+  rx(/\s(?:demain|tomorrow)(?=\s)/i, () => (due = ymd(addDays(now, 1))));
+  rx(/\s(?:next week|la semaine prochaine)(?=\s)/i, () => (due = ymd(addDays(startOfWeek(now), 7))));
+  rx(new RegExp('\\s(?:ce\\s|le\\s|on\\s|this\\s|next\\s)?(' + DAYS.join('|') + '|' + DAYS_EN.join('|') + ')(?:\\sprochain)?(?=\\s)', 'i'), (m, d) => {
+    const k = d.toLowerCase(), i = DAYS.includes(k) ? DAYS.indexOf(k) : DAYS_EN.indexOf(k);
+    const n = (i - now.getDay() + 7) % 7 || 7;
     due = ymd(addDays(now, n));
   });
-  rx(/\s(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?(?=\s)/, (m, d, mo, y) => {
+  const usDate = L(false, true);
+  rx(/\s(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?(?=\s)/, (m, a1, a2, y) => {
+    const [d, mo] = usDate ? [a2, a1] : [a1, a2];
     let yy = y ? (+y < 100 ? 2000 + +y : +y) : now.getFullYear();
     let x = new Date(yy, +mo - 1, +d);
     if (!y && x < new Date(now.getFullYear(), now.getMonth(), now.getDate())) x = new Date(yy + 1, +mo - 1, +d);
@@ -210,16 +218,16 @@ export function badges() {
   const done = S.tasks.filter((t) => t.done).length;
   const best = Math.max(0, ...S.habits.map(habitStreak));
   return [
-    { id: 'first', label: 'Premier pas', desc: '1ʳᵉ tâche terminée', ok: done >= 1 },
-    { id: 't50', label: 'Machine d’exécution', desc: '50 tâches terminées', ok: done >= 50 },
-    { id: 't250', label: 'Inarrêtable', desc: '250 tâches terminées', ok: done >= 250 },
-    { id: 'proj', label: 'Livreur', desc: '1 projet réalisé', ok: S.projects.some((p) => p.status === 'done') },
-    { id: 'streak7', label: 'Régularité', desc: 'Série de 7 jours', ok: best >= 7 },
-    { id: 'streak30', label: 'Discipline', desc: 'Série de 30 jours', ok: best >= 30 },
-    { id: 'review', label: 'Lucidité', desc: '1ʳᵉ revue réalisée', ok: Object.keys(S.reviews).length > 0 },
-    { id: 'journal', label: 'Introspection', desc: '30 entrées de journal', ok: S.journal.length >= 30 },
-    { id: 'network', label: 'Réseau', desc: '20 personnes enregistrées', ok: S.people.length >= 20 },
-    { id: 'vision', label: 'Visionnaire', desc: '6 visions sur le board', ok: S.visions.length >= 6 },
+    { id: 'first', label: L('Premier pas', 'First step'), desc: L('1ʳᵉ tâche terminée', '1st task done'), ok: done >= 1 },
+    { id: 't50', label: L('Machine d’exécution', 'Execution machine'), desc: L('50 tâches terminées', '50 tasks done'), ok: done >= 50 },
+    { id: 't250', label: L('Inarrêtable', 'Unstoppable'), desc: L('250 tâches terminées', '250 tasks done'), ok: done >= 250 },
+    { id: 'proj', label: L('Livreur', 'Shipper'), desc: L('1 projet réalisé', '1 project shipped'), ok: S.projects.some((p) => p.status === 'done') },
+    { id: 'streak7', label: L('Régularité', 'Consistency'), desc: L('Série de 7 jours', '7-day streak'), ok: best >= 7 },
+    { id: 'streak30', label: L('Discipline', 'Discipline'), desc: L('Série de 30 jours', '30-day streak'), ok: best >= 30 },
+    { id: 'review', label: L('Lucidité', 'Clarity'), desc: L('1ʳᵉ revue réalisée', '1st review done'), ok: Object.keys(S.reviews).length > 0 },
+    { id: 'journal', label: L('Introspection', 'Introspection'), desc: L('30 entrées de journal', '30 journal entries'), ok: S.journal.length >= 30 },
+    { id: 'network', label: L('Réseau', 'Network'), desc: L('20 personnes enregistrées', '20 people saved'), ok: S.people.length >= 20 },
+    { id: 'vision', label: L('Visionnaire', 'Visionary'), desc: L('6 visions sur le board', '6 visions on the board'), ok: S.visions.length >= 6 },
   ];
 }
 
@@ -232,30 +240,31 @@ export function buildReport(kind, ref = new Date()) {
   const inRange = (s) => s >= a && s <= b;
   const jr = S.journal.filter((j) => inRange(j.date) && j.type !== 'resume');
   const count = (t) => jr.filter((j) => j.type === t).length;
-  const title = kind === 'day' ? `Résumé du ${fLong(parseYmd(a))}` : kind === 'week' ? `Bilan semaine ${isoWeek(ref).split('-W')[1]} (${fShort(a)} → ${fShort(b)})` : kind === 'month' ? `Bilan de ${fMonth(ref)}` : `Bilan annuel ${ref.getFullYear()}`;
-  const L = [`*HORIZON — ${title}*`, ''];
-  L.push(`✅ Tâches : ${st.accomplished.length} accomplie(s)${st.planned ? ` · ${st.done}/${st.planned} planifiées (${st.pct} %)` : ''}`);
+  const wk = isoWeek(ref).split('-W')[1];
+  const title = kind === 'day' ? L(`Résumé du ${fLong(parseYmd(a))}`, `Summary for ${fLong(parseYmd(a))}`) : kind === 'week' ? L(`Bilan semaine ${wk} (${fShort(a)} → ${fShort(b)})`, `Week ${wk} review (${fShort(a)} → ${fShort(b)})`) : kind === 'month' ? L(`Bilan de ${fMonth(ref)}`, `${fMonth(ref)} review`) : L(`Bilan annuel ${ref.getFullYear()}`, `${ref.getFullYear()} annual review`);
+  const T = L, out = [`*HORIZON — ${title}*`, ''];
+  out.push(T(`✅ Tâches : ${st.accomplished.length} accomplie(s)${st.planned ? ` · ${st.done}/${st.planned} planifiées (${st.pct} %)` : ''}`, `✅ Tasks: ${st.accomplished.length} completed${st.planned ? ` · ${st.done}/${st.planned} planned (${st.pct}%)` : ''}`));
   const h = kind === 'day' ? 'week' : kind === 'year' ? 'year' : kind;
   const gs = goalsOf(h, periodKey(h, ref));
-  if (gs.length) L.push(`🎯 Objectifs (${h === 'week' ? 'semaine' : h === 'month' ? 'mois' : 'année'}) : ${avg(gs.map(goalProgress))} % en moyenne`);
-  if (g.hab != null) L.push(`🔥 Habitudes (7 j) : ${g.hab} %`);
-  L.push(`📈 Score d’accomplissement : ${g.score}/100 · Niveau ${lv.level} (${lv.title}) · ${nf(lv.xp)} XP`);
+  if (gs.length) out.push(T(`🎯 Objectifs (${h === 'week' ? 'semaine' : h === 'month' ? 'mois' : 'année'}) : ${avg(gs.map(goalProgress))} % en moyenne`, `🎯 Goals (${h}): ${avg(gs.map(goalProgress))}% on average`));
+  if (g.hab != null) out.push(T(`🔥 Habitudes (7 j) : ${g.hab} %`, `🔥 Habits (7 d): ${g.hab}%`));
+  out.push(T(`📈 Score d’accomplissement : ${g.score}/100 · Niveau ${lv.level} (${lv.title}) · ${nf(lv.xp)} XP`, `📈 Achievement score: ${g.score}/100 · Level ${lv.level} (${lv.title}) · ${nf(lv.xp)} XP`));
   const projDone = S.projects.filter((p) => p.doneAt && inRange(p.doneAt));
-  if (projDone.length) L.push(`🏁 Projets réalisés : ${projDone.map((p) => p.title).join(', ')}`);
-  if (jr.length) L.push(`📝 Journal : ${count('victoire')} victoire(s), ${count('erreur') + count('echec')} erreur(s)/échec(s), ${count('difficulte')} difficulté(s), ${count('doute') + count('question')} doute(s)/question(s)`);
+  if (projDone.length) out.push(T('🏁 Projets réalisés : ', '🏁 Projects shipped: ') + projDone.map((p) => p.title).join(', '));
+  if (jr.length) out.push(T(`📝 Journal : ${count('victoire')} victoire(s), ${count('erreur') + count('echec')} erreur(s)/échec(s), ${count('difficulte')} difficulté(s), ${count('doute') + count('question')} doute(s)/question(s)`, `📝 Journal: ${count('victoire')} win(s), ${count('erreur') + count('echec')} mistake(s)/failure(s), ${count('difficulte')} difficult(ies), ${count('doute') + count('question')} doubt(s)/question(s)`));
   const met = S.people.filter((p) => p.metAt && inRange(p.metAt));
-  if (met.length) L.push(`🤝 Personnes rencontrées : ${met.map((p) => p.name).join(', ')}`);
-  if (st.accomplished.length) { L.push('', '*Accomplissements*'); st.accomplished.slice(0, 10).forEach((t) => L.push(`• ${t.title}`)); }
+  if (met.length) out.push(T('🤝 Personnes rencontrées : ', '🤝 People met: ') + met.map((p) => p.name).join(', '));
+  if (st.accomplished.length) { out.push('', T('*Accomplissements*', '*Accomplishments*')); st.accomplished.slice(0, 10).forEach((t) => out.push(`• ${t.title}`)); }
   const wins = jr.filter((j) => j.type === 'victoire');
-  if (wins.length) { L.push('', '*Victoires*'); wins.slice(0, 6).forEach((j) => L.push(`• ${j.text}`)); }
+  if (wins.length) { out.push('', T('*Victoires*', '*Wins*')); wins.slice(0, 6).forEach((j) => out.push(`• ${j.text}`)); }
   const lessons = jr.filter((j) => ['lecon', 'erreur', 'echec', 'difficulte'].includes(j.type));
-  if (lessons.length) { L.push('', '*Difficultés & leçons*'); lessons.slice(0, 6).forEach((j) => L.push(`• ${JTYPES[j.type].label} : ${j.text}`)); }
+  if (lessons.length) { out.push('', T('*Difficultés & leçons*', '*Difficulties & lessons*')); lessons.slice(0, 6).forEach((j) => out.push(`• ${JTYPES[j.type].label}${T(' : ', ': ')}${j.text}`)); }
   const late = S.tasks.filter((t) => !t.done && t.due && t.due < ymd() );
-  if (late.length) { L.push('', `*En retard (${late.length})*`); late.slice(0, 5).forEach((t) => L.push(`• ${t.title}`)); }
+  if (late.length) { out.push('', T(`*En retard (${late.length})*`, `*Overdue (${late.length})*`)); late.slice(0, 5).forEach((t) => out.push(`• ${t.title}`)); }
   const nextDay = ymd(addDays(parseYmd(b), 1));
   const upcoming = S.tasks.filter((t) => !t.done && t.due === (kind === 'day' ? nextDay : t.due) && t.due >= nextDay).sort(byDue).slice(0, 5);
-  if (upcoming.length) { L.push('', kind === 'day' ? '*Demain*' : '*À venir*'); upcoming.forEach((t) => L.push(`• ${t.title}${t.due ? ' — ' + fShort(t.due) : ''}${t.time ? ' ' + t.time : ''}`)); }
-  return { kind, title, text: L.join('\n'), stats: { ...st, score: g.score }, range: [a, b] };
+  if (upcoming.length) { out.push('', kind === 'day' ? T('*Demain*', '*Tomorrow*') : T('*À venir*', '*Upcoming*')); upcoming.forEach((t) => out.push(`• ${t.title}${t.due ? ' — ' + fShort(t.due) : ''}${t.time ? ' ' + t.time : ''}`)); }
+  return { kind, title, text: out.join('\n'), stats: { ...st, score: g.score }, range: [a, b] };
 }
 export const byDue = (x, y) => (x.due || '9999').localeCompare(y.due || '9999') || (x.time || '99').localeCompare(y.time || '99') || y.priority - x.priority;
 
@@ -278,7 +287,7 @@ export function gcalLink({ title, date, time, end, notes, location }) {
     const e = end ? `${d}T${pad(h)}${pad(m)}00` : `${d}T${pad((h + 1) % 24)}${pad(m)}00`;
     dates = `${s}/${e}`;
   } else dates = `${d}/${ymd(addDays(parseYmd(date), 1)).replace(/-/g, '')}`;
-  const q = new URLSearchParams({ action: 'TEMPLATE', text: title, dates, details: notes || 'Créé avec Horizon', location: location || '' });
+  const q = new URLSearchParams({ action: 'TEMPLATE', text: title, dates, details: notes || L('Créé avec Horizon', 'Created with Horizon'), location: location || '' });
   return `https://calendar.google.com/calendar/render?${q}`;
 }
 const icsEsc = (s) => String(s || '').replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/,/g, '\\,').replace(/;/g, '\\;');
@@ -307,8 +316,8 @@ export function calendarItems() {
   return [
     ...S.events.map((e) => ({ ...e })),
     ...S.tasks.filter((t) => !t.done && t.due).map((t) => ({ id: t.id, title: '✔ ' + t.title, date: t.due, time: t.time, notes: t.notes, rrule: !t.spawned && RR[t.recur] })),
-    ...S.projects.filter((p) => p.due && p.status !== 'done').map((p) => ({ id: p.id, title: '🏁 Échéance : ' + p.title, date: p.due })),
-    ...S.people.filter((p) => p.nextFollow).map((p) => ({ id: p.id + 'f', title: '🤝 Relancer ' + p.name, date: p.nextFollow })),
+    ...S.projects.filter((p) => p.due && p.status !== 'done').map((p) => ({ id: p.id, title: L('🏁 Échéance : ', '🏁 Deadline: ') + p.title, date: p.due })),
+    ...S.people.filter((p) => p.nextFollow).map((p) => ({ id: p.id + 'f', title: L('🤝 Relancer ', '🤝 Follow up ') + p.name, date: p.nextFollow })),
   ];
 }
 export function parseICS(text) {
@@ -340,7 +349,7 @@ export async function postWebhook(event, payload) {
   const url = S.profile.webhook;
   if (!url) return false;
   try {
-    await fetch(url, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ app: 'horizon', event, at: new Date().toISOString(), whatsapp: S.profile.whatsapp, email: S.profile.email, ...payload }) });
+    await fetch(url, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ app: 'horizon', event, lang: L('fr', 'en'), at: new Date().toISOString(), whatsapp: S.profile.whatsapp, email: S.profile.email, ...payload }) });
     return true;
   } catch { return false; }
 }
@@ -365,7 +374,7 @@ export function runAutomations(hooks = {}) {
   if (m.lastWeek && m.lastWeek !== week) {
     const r = buildReport('week', addDays(now, -7));
     archiveReport(r); postWebhook('weekly_report', { title: r.title, text: r.text });
-    notify('Bilan de la semaine prêt', 'Fais ta revue hebdo en 3 minutes.', './#/review?k=week', 'week');
+    notify(L('Bilan de la semaine prêt', 'Your weekly review is ready'), L('Fais ta revue hebdo en 3 minutes.', 'Do your weekly review in 3 minutes.'), './#/review?k=week', 'week');
     m.pendingReview = { ...(m.pendingReview || {}), week: isoWeek(addDays(now, -7)) };
     changed = true;
   }
@@ -380,7 +389,7 @@ export function runAutomations(hooks = {}) {
         S.goals.unshift({ ...g, id: uid(), period: month, carried: false, carriedFrom: g.period, created: now.toISOString() });
       }
     });
-    notify('Nouveau mois, nouveau cycle', 'Objectifs non atteints reportés. Fais ta revue mensuelle.', './#/review?k=month', 'month');
+    notify(L('Nouveau mois, nouveau cycle', 'New month, new cycle'), L('Objectifs non atteints reportés. Fais ta revue mensuelle.', 'Unfinished goals carried over. Do your monthly review.'), './#/review?k=month', 'month');
     m.pendingReview = { ...(m.pendingReview || {}), month: monthKey(prev) };
     changed = true;
   }
@@ -400,7 +409,7 @@ export function runAutomations(hooks = {}) {
     const todays = S.tasks.filter((t) => !t.done && t.due && t.due <= today);
     const ev = S.events.filter((e) => e.date === today);
     const fol = S.people.filter((p) => p.nextFollow && p.nextFollow <= today);
-    notify('Ton plan du jour', `${todays.length} tâche(s), ${ev.length} rendez-vous${fol.length ? `, ${fol.length} relance(s)` : ''}. Concentre-toi sur l’essentiel.`, './#/today', `m:${today}`);
+    notify(L('Ton plan du jour', 'Your plan for today'), L(`${todays.length} tâche(s), ${ev.length} rendez-vous${fol.length ? `, ${fol.length} relance(s)` : ''}. Concentre-toi sur l’essentiel.`, `${todays.length} task(s), ${ev.length} appointment(s)${fol.length ? `, ${fol.length} follow-up(s)` : ''}. Focus on what matters.`), './#/today', `m:${today}`);
     m.morningDone = today; changed = true;
   }
   // Résumé automatique du soir
@@ -409,7 +418,7 @@ export function runAutomations(hooks = {}) {
     archiveReport(r);
     S.journal.unshift({ id: uid(), type: 'resume', date: today, text: r.text, created: now.toISOString() });
     if (P.autoWebhook) postWebhook('daily_summary', { title: r.title, text: r.text });
-    notify('Résumé du jour prêt', `${r.stats.accomplished.length} accomplissement(s) · score ${r.stats.score}/100. Touchez pour l’envoyer sur WhatsApp.`, './#/reports?k=day', `s:${today}`);
+    notify(L('Résumé du jour prêt', 'Daily summary ready'), L(`${r.stats.accomplished.length} accomplissement(s) · score ${r.stats.score}/100. Touchez pour l’envoyer sur WhatsApp.`, `${r.stats.accomplished.length} accomplishment(s) · score ${r.stats.score}/100. Tap to send it on WhatsApp.`), './#/reports?k=day', `s:${today}`);
     m.summaryDone = today; changed = true;
   }
   // Rappels de tâches / rendez-vous à l'heure
@@ -425,8 +434,8 @@ export function runAutomations(hooks = {}) {
     const at = h * 60 + mi - lead;
     if (nowMin >= at && nowMin <= h * 60 + mi + 30 && !m.notified[today][it.k]) {
       m.notified[today][it.k] = 1;
-      notify(`Rappel · ${it.time}`, it.title, it.url, `${it.k[0]}:${it.k.slice(1)}:${today}`); // même tag que le push serveur → pas de doublon
-      hooks.toast?.(`Rappel ${it.time} — ${it.title}`);
+      notify(L(`Rappel · ${it.time}`, `Reminder · ${it.time}`), it.title, it.url, `${it.k[0]}:${it.k.slice(1)}:${today}`); // même tag que le push serveur → pas de doublon
+      hooks.toast?.(L(`Rappel ${it.time} — ${it.title}`, `Reminder ${it.time} — ${it.title}`));
       changed = true;
     }
   }
@@ -438,19 +447,19 @@ export function seedDemo() {
   const d = (n) => ymd(addDays(new Date(), n));
   const now = new Date();
   const P = (o) => ({ id: uid(), created: now.toISOString(), ...o });
-  const v1 = P({ title: 'Liberté financière', area: 'finances', why: 'Choisir mes projets, sécuriser ma famille, investir en Afrique.' });
-  const v2 = P({ title: 'Entreprise leader en fintech', area: 'carriere', why: 'Construire une marque panafricaine qui crée de l’emploi.' });
-  const v3 = P({ title: 'Énergie & santé de fer', area: 'sante', why: 'Tenir le rythme sur 20 ans.' });
-  const v4 = P({ title: 'Voyager sur 5 continents', area: 'loisirs', why: 'Ouvrir mon esprit et mon réseau.' });
-  const g1 = P({ title: 'Atteindre 50 M FCFA de CA', horizon: 'year', period: String(now.getFullYear()), area: 'finances', visionId: v1.id, target: 50000000, current: 18500000 });
-  const g2 = P({ title: 'Lancer l’app wallet en bêta', horizon: 'year', period: String(now.getFullYear()), area: 'carriere', visionId: v2.id, progress: 45 });
-  const g3 = P({ title: 'Signer 3 nouveaux clients', horizon: 'month', period: monthKey(now), area: 'carriere', visionId: v2.id, target: 3, current: 1 });
-  const g4 = P({ title: 'Sport 4x / semaine', horizon: 'week', period: isoWeek(now), area: 'sante', visionId: v3.id, target: 4, current: 2 });
-  const pr1 = P({ title: 'Wallet mobile money', status: 'doing', due: d(45), area: 'carriere', desc: 'MVP Orange Money / Wave / MTN.' });
-  const pr2 = P({ title: 'Site vitrine agence', status: 'todo', due: d(20), area: 'carriere' });
-  const pr3 = P({ title: 'Formation automatisation', status: 'done', due: d(-10), doneAt: d(-12), area: 'perso' });
-  const pe1 = P({ name: 'Awa Diallo', company: 'Banque partenaire', context: 'Rencontrée au forum fintech de Dakar', metAt: d(-6), phone: '', nextFollow: d(0), tags: 'investisseur' });
-  const pe2 = P({ name: 'Kofi Mensah', company: 'Dev freelance', context: 'Recommandé par Yao', metAt: d(-20), phone: '', nextFollow: d(3) });
+  const v1 = P({ title: L('Liberté financière', 'Financial freedom'), area: 'finances', why: L('Choisir mes projets, sécuriser ma famille, investir en Afrique.', 'Choose my projects, secure my family, invest in Africa.') });
+  const v2 = P({ title: L('Entreprise leader en fintech', 'Leading fintech company'), area: 'carriere', why: L('Construire une marque panafricaine qui crée de l’emploi.', 'Build a pan-African brand that creates jobs.') });
+  const v3 = P({ title: L('Énergie & santé de fer', 'Rock-solid energy & health'), area: 'sante', why: L('Tenir le rythme sur 20 ans.', 'Keep the pace for 20 years.') });
+  const v4 = P({ title: L('Voyager sur 5 continents', 'Travel to 5 continents'), area: 'loisirs', why: L('Ouvrir mon esprit et mon réseau.', 'Open my mind and my network.') });
+  const g1 = P({ title: L('Atteindre 50 M FCFA de CA', 'Reach 50M FCFA in revenue'), horizon: 'year', period: String(now.getFullYear()), area: 'finances', visionId: v1.id, target: 50000000, current: 18500000 });
+  const g2 = P({ title: L('Lancer l’app wallet en bêta', 'Launch the wallet app in beta'), horizon: 'year', period: String(now.getFullYear()), area: 'carriere', visionId: v2.id, progress: 45 });
+  const g3 = P({ title: L('Signer 3 nouveaux clients', 'Sign 3 new clients'), horizon: 'month', period: monthKey(now), area: 'carriere', visionId: v2.id, target: 3, current: 1 });
+  const g4 = P({ title: L('Sport 4x / semaine', 'Workout 4x / week'), horizon: 'week', period: isoWeek(now), area: 'sante', visionId: v3.id, target: 4, current: 2 });
+  const pr1 = P({ title: L('Wallet mobile money', 'Mobile money wallet'), status: 'doing', due: d(45), area: 'carriere', desc: L('MVP Orange Money / Wave / MTN.', 'MVP Orange Money / Wave / MTN.') });
+  const pr2 = P({ title: L('Site vitrine agence', 'Agency website'), status: 'todo', due: d(20), area: 'carriere' });
+  const pr3 = P({ title: L('Formation automatisation', 'Automation training'), status: 'done', due: d(-10), doneAt: d(-12), area: 'perso' });
+  const pe1 = P({ name: 'Awa Diallo', company: L('Banque partenaire', 'Partner bank'), context: L('Rencontrée au forum fintech de Dakar', 'Met at the Dakar fintech forum'), metAt: d(-6), phone: '', nextFollow: d(0), tags: L('investisseur', 'investor') });
+  const pe2 = P({ name: 'Kofi Mensah', company: L('Dev freelance', 'Freelance dev'), context: L('Recommandé par Yao', 'Referred by Yao'), metAt: d(-20), phone: '', nextFollow: d(3) });
   const T = (title, due, o = {}) => P({ title, due, done: false, priority: 1, recur: 'none', ...o });
   return {
     onboarded: true,
@@ -459,26 +468,26 @@ export function seedDemo() {
     projects: [pr1, pr2, pr3],
     people: [pe1, pe2],
     tasks: [
-      T('Finaliser le pitch deck investisseurs', d(0), { priority: 3, time: '10:00', projectId: pr1.id, goalId: g2.id }),
-      T('Appeler Awa pour le partenariat', d(0), { priority: 2, time: '15:30', people: [pe1.id] }),
-      T('Séance de sport', d(0), { recur: 'daily', time: '06:30' }),
-      T('Valider les maquettes du wallet', d(1), { projectId: pr1.id, goalId: g2.id }),
-      T('Brief rédaction site vitrine', d(2), { projectId: pr2.id }),
-      T('Relancer facture client Abidjan', d(-1), { priority: 2 }),
-      T('Intégration API Wave', d(-3), { projectId: pr1.id, done: true, doneAt: new Date(Date.now() - 2 * 864e5).toISOString() }),
-      T('Revue de trésorerie', d(0), { recur: 'weekly', done: true, doneAt: now.toISOString() }),
+      T(L('Finaliser le pitch deck investisseurs', 'Finalize the investor pitch deck'), d(0), { priority: 3, time: '10:00', projectId: pr1.id, goalId: g2.id }),
+      T(L('Appeler Awa pour le partenariat', 'Call Awa about the partnership'), d(0), { priority: 2, time: '15:30', people: [pe1.id] }),
+      T(L('Séance de sport', 'Workout session'), d(0), { recur: 'daily', time: '06:30' }),
+      T(L('Valider les maquettes du wallet', 'Approve the wallet mockups'), d(1), { projectId: pr1.id, goalId: g2.id }),
+      T(L('Brief rédaction site vitrine', 'Website copywriting brief'), d(2), { projectId: pr2.id }),
+      T(L('Relancer facture client Abidjan', 'Chase Abidjan client invoice'), d(-1), { priority: 2 }),
+      T(L('Intégration API Wave', 'Wave API integration'), d(-3), { projectId: pr1.id, done: true, doneAt: new Date(Date.now() - 2 * 864e5).toISOString() }),
+      T(L('Revue de trésorerie', 'Cash-flow review'), d(0), { recur: 'weekly', done: true, doneAt: now.toISOString() }),
     ],
-    events: [P({ title: 'Rendez-vous banque', date: d(1), time: '11:00', end: '12:00', location: 'Plateau' }), P({ title: 'Call équipe produit', date: d(0), time: '17:00' })],
+    events: [P({ title: L('Rendez-vous banque', 'Bank meeting'), date: d(1), time: '11:00', end: '12:00', location: 'Plateau' }), P({ title: L('Call équipe produit', 'Product team call'), date: d(0), time: '17:00' })],
     journal: [
-      P({ type: 'victoire', date: d(-1), text: 'Premier client signé sur l’offre automatisation.' }),
-      P({ type: 'erreur', date: d(-2), text: 'Devis envoyé sans conditions de paiement → retard d’encaissement.' }),
-      P({ type: 'lecon', date: d(-2), text: 'Toujours exiger 50 % d’acompte avant démarrage.' }),
-      P({ type: 'doute', date: d(-3), text: 'Faut-il lever des fonds maintenant ou bootstrapper 6 mois de plus ?' }),
+      P({ type: 'victoire', date: d(-1), text: L('Premier client signé sur l’offre automatisation.', 'First client signed on the automation offer.') }),
+      P({ type: 'erreur', date: d(-2), text: L('Devis envoyé sans conditions de paiement → retard d’encaissement.', 'Quote sent without payment terms → late payment.') }),
+      P({ type: 'lecon', date: d(-2), text: L('Toujours exiger 50 % d’acompte avant démarrage.', 'Always require a 50% deposit before starting.') }),
+      P({ type: 'doute', date: d(-3), text: L('Faut-il lever des fonds maintenant ou bootstrapper 6 mois de plus ?', 'Should I raise funds now or bootstrap 6 more months?') }),
     ],
     habits: [
-      P({ title: 'Sport', log: { [d(0)]: true, [d(-1)]: true, [d(-2)]: true, [d(-4)]: true } }),
-      P({ title: 'Lecture 20 min', log: { [d(-1)]: true, [d(-2)]: true, [d(-3)]: true } }),
-      P({ title: 'Prière / méditation', log: { [d(0)]: true, [d(-1)]: true, [d(-2)]: true, [d(-3)]: true, [d(-4)]: true } }),
+      P({ title: L('Sport', 'Workout'), log: { [d(0)]: true, [d(-1)]: true, [d(-2)]: true, [d(-4)]: true } }),
+      P({ title: L('Lecture 20 min', 'Reading 20 min'), log: { [d(-1)]: true, [d(-2)]: true, [d(-3)]: true } }),
+      P({ title: L('Prière / méditation', 'Prayer / meditation'), log: { [d(0)]: true, [d(-1)]: true, [d(-2)]: true, [d(-3)]: true, [d(-4)]: true } }),
     ],
     xp: 420,
   };
