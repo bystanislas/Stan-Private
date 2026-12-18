@@ -378,7 +378,7 @@ function syncCard() {
 }
 /** Tableau de bord des automatisations : ce qui tourne, ce qui manque, comment l'activer. */
 function autoCard() {
-  if (!Sync.enabled()) return '';
+  if (!Sync.enabled()) return `<section class="card" data-notr><h2>${icon('zap', 18)} ${LL('État des automatisations', 'Automation status')}</h2><p class="muted small">${LL('Active d’abord la synchronisation en ligne : c’est elle qui relie l’app au serveur (rappels app fermée, Jarvis, bot WhatsApp, résumé du soir). L’état de chaque automatisation s’affichera ici.', 'Turn on online sync first: it connects the app to the server (closed-app reminders, Jarvis, WhatsApp bot, evening summary). The status of each automation will show here.')}</p><div class="btns"><button class="btn primary sm" data-act="syncCreate">${icon('refresh', 16)} ${LL('Activer la synchronisation', 'Turn on sync')}</button><button class="btn ghost sm" data-act="syncJoin">${icon('link', 16)} ${LL('J’ai déjà une clé', 'I already have a key')}</button></div></section>`;
   if (!ui.autoSt && !ui.autoLoading) {
     ui.autoLoading = true;
     Sync.automationStatus().catch(() => null).then((r) => { ui.autoSt = r || { error: true }; ui.autoLoading = false; if (route().name === 'settings') render(); });
