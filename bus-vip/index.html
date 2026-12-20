@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bus VIP double étage</title>
+<meta name="claude:search" content="Dossier d'avant-projet d'un autocar VIP à double étage de 15 m : élévation, plans des deux ponts en trois configurations, coupe, intérieurs, installations eau et énergie, normes et estimation du coût de fabrication. Page de plans techniques bleu marine et or, avec un calculateur de rentabilité par ligne.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f6f4ef,#0a1330);--panel:light-dark(#fff,#111d42);--ink:light-dark(#0d1838,#eef0f6);--mute:light-dark(#55607a,#a9b1c8);--navy:#0f1f4b;--navy2:#1c3270;--gold:#c9a24a;--gold2:light-dark(#9c7a2c,#e2c27a);--line:light-dark(#d9d4c7,#26346a);--red:#c8371e;--ok:light-dark(#1d6b3a,#6fd39a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Montserrat,system-ui,sans-serif;line-height:1.08;margin:0 0 .4em}
+h1{font-size:clamp(32px,5vw,52px);font-weight:800}
+h2{font-size:clamp(24px,3vw,34px);font-weight:700}
+h3{font-size:18px;font-weight:700}
+p{max-width:70ch;margin:.4em 0 .9em}
+.band{padding-block:clamp(28px,4vw,64px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.in{max-width:1240px;margin:0 auto}
+.hero{background:var(--navy);color:#fff}
+.hero p{color:#d6dcf0}
+.hero .k{color:var(--gold)}
+.top{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:baseline;color:var(--gold);font-family:Montserrat;font-weight:700}
+.top small{color:#d6dcf0;font-weight:500}
+.elev{margin:18px 0 8px;background:linear-gradient(#152a63,#0f1f4b);border-radius:14px;padding:10px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:1px;background:#2a3f80;border-radius:12px;overflow:hidden;margin-top:18px}
+.stats div{background:#13265a;padding:14px 16px}
+.stats b{display:block;font:800 26px/1.1 Montserrat;color:#fff}
+.stats span{color:#c3cbe5;font-size:14px}
+.verdict{background:var(--gold);color:#1a1405;border-radius:12px;padding:18px 20px;margin-top:18px}
+.verdict b{font-family:Montserrat}
+.verdict p{margin:.3em 0;max-width:none;color:#1a1405}
+nav.scroll{display:flex;gap:6px;padding:10px max(5vw,16px);background:var(--panel);border-bottom:1px solid var(--line);white-space:nowrap}
+nav a{color:var(--ink);text-decoration:none;padding:8px 12px;border-radius:999px;font-weight:600;font-size:14px}
+nav a:hover,nav a:focus-visible{background:var(--line)}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:5}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:clamp(14px,2vw,24px)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:16px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 14px}
+.tabs button{font:600 15px Inter;min-height:44px;padding:8px 16px;border-radius:999px;border:1.5px solid var(--navy2);background:transparent;color:var(--ink);cursor:pointer}
+.tabs button[aria-pressed=true]{background:var(--navy);color:#fff;border-color:var(--navy)}
+:root[data-theme=dark] .tabs button[aria-pressed=true]{background:var(--gold);color:#111;border-color:var(--gold)}
+button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.plan{min-width:1100px;width:100%;height:auto;display:block}
+.cap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;font-size:14px;color:var(--mute);margin:6px 0 18px}
+.lab{font-family:Montserrat;font-weight:700;font-size:15px;margin:14px 0 6px;color:var(--gold2)}
+svg text{font-family:Inter,sans-serif}
+.shell{fill:light-dark(#eef1f8,#1a2756);stroke:var(--navy2);stroke-width:4}
+.floor{fill:light-dark(#e9dcc2,#3a3324)}
+.seat{fill:light-dark(#f4ead6,#d9c9a3);stroke:#8a6d2c;stroke-width:1.2}
+.back{fill:var(--navy2)}
+.bed{fill:#fff;stroke:#5a6aa0;stroke-width:1.5}
+.pil{fill:#cfd6ea}
+.stair{fill:url(#st);stroke:#55607a}
+.svc{fill:light-dark(#dfe6f7,#2b3d78);stroke:#5a6aa0}
+.bar{fill:light-dark(#f3e3bd,#6b5523);stroke:#9c7a2c}
+.wc{fill:light-dark(#d8f0f2,#1f5960);stroke:#3c8c93}
+.bag{fill:light-dark(#cdd6ee,#2f427f);stroke:#5a6aa0;stroke-dasharray:6 4}
+.crew{fill:light-dark(#e9e3f6,#3c2f6b);stroke:#6b5aa0}
+.tech{fill:light-dark(#d7d7d7,#3b3f4c);stroke:#777}
+.eng{fill:url(#hat);stroke:#777}
+.door{fill:var(--gold)}
+.arch{fill:none;stroke:#c8371e;stroke-dasharray:6 5;stroke-width:2}
+.t{font-size:17px;font-weight:600;fill:var(--ink);text-anchor:middle;dominant-baseline:middle}
+.t2{font-size:14px;fill:var(--mute);text-anchor:middle;dominant-baseline:middle}
+.dim{stroke:var(--mute);stroke-width:1.5}
+.dt{font-size:18px;fill:var(--mute);text-anchor:middle}
+.bars div.r{display:grid;grid-template-columns:minmax(120px,220px) 1fr auto;gap:10px;align-items:center;margin:8px 0}
+.track{background:var(--line);border-radius:6px;height:26px;position:relative;overflow:hidden}
+.fill{height:100%;border-radius:6px;background:var(--navy2)}
+:root[data-theme=dark] .fill{background:#4a66c0}
+.fill.gold{background:var(--gold)}
+.fill.red{background:var(--red)}
+.mark{position:absolute;top:-4px;bottom:-4px;width:3px;background:var(--red)}
+.num{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-family:Montserrat;font-size:14px;color:var(--mute)}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tfoot td{font-weight:800;font-size:17px;border-top:2px solid var(--ink)}
+.ok{color:var(--ok);font-weight:700}.warn{color:var(--red);font-weight:700}
+ul{padding-left:1.1em;margin:.3em 0}li{margin:.25em 0}
+.zone h3{color:var(--gold2)}
+.calc{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:12px}
+label{display:block;font-size:14px;color:var(--mute);font-weight:500}
+input,select{width:100%;font:16px Inter;padding:10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);min-height:44px;margin-top:4px}
+.out{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:12px;margin-top:16px}
+.out div{background:var(--navy);color:#fff;border-radius:12px;padding:14px}
+.out b{display:block;font:800 24px/1.15 Montserrat;color:var(--gold)}
+.out span{font-size:14px;color:#c3cbe5}
+.note{font-size:14px;color:var(--mute)}
+.ideas{counter-reset:i;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px}
+.ideas div{border-left:4px solid var(--gold);padding:4px 0 4px 14px}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:10px}
+.steps div{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}
+.steps b{font-family:Montserrat;color:var(--gold2)}
+footer{background:var(--navy);color:#c3cbe5;font-size:14px}
+pre,.scroll{overflow-x:auto}.scroll a{flex:none}html{scroll-padding-top:72px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal}.stack td:empty{display:none}.bars div.r{grid-template-columns:1fr auto}.bars .track{grid-column:1/-1;grid-row:2}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band hero">
+<div class="in">
+<div class="top"><span>APEX AFRICA</span><small>Avant-projet sommaire, version 1 : décembre 2026</small></div>
+<h1 style="margin-top:14px">Autocar VIP double étage de 15 m</h1>
+<p>Gabarit légal maximal (15,00 × 2,55 × 4,00 m) sur trois essieux. À l'étage : les passagers. En bas : les services (bar, cuisine, WC, repos de l'équipage) et les bagages.</p>
+<div class="elev scroll"><svg id="elev" class="plan" viewBox="-90 -30 1720 500" role="img" aria-label="Élévation côté portes"></svg></div>
+<div class="stats">
+<div><b>15,00 m</b><span>longueur, 3 essieux</span></div>
+<div><b>2,55 × 4,00 m</b><span>largeur × hauteur</span></div>
+<div><b>1,72 / 1,74 m</b><span>hauteur sous plafond, bas / haut</span></div>
+<div><b>≈ 9 m³</b><span>volume de bagages</span></div>
+<div><b>0,40 à 0,67 M€</b><span>262 à 438 M FCFA (base chinoise)</span></div>
+</div>
+<div class="verdict">
+<p><b>Verdict :</b> 10 couchettes et 50 fauteuils allongeables ne tiennent pas ensemble à l'étage. Ce programme demande environ 22 m de pont, et un véhicule légal en offre 14,4 m. Dans votre visuel, les fauteuils sont à environ 70 cm d'écartement : c'est la densité d'un car standard, sans place pour s'allonger.</p>
+<p><b>Ma recommandation :</b> la configuration <b>Business 50</b> (50 fauteuils VIP espacés de 95 cm), qui rapporte le plus. Si vous voulez vous positionner sur l'ultra-premium, prenez la <b>Mixte</b> (26 fauteuils et 6 cabines-lits). Les plans ci-dessous montrent les trois options.</p>
+</div>
+</div>
+</header>
+
+<nav class="scroll" aria-label="Sections">
+<a href="#faisabilite">Faisabilité</a><a href="#plans">Plans</a><a href="#coupe">Coupe</a><a href="#interieurs">Intérieurs</a><a href="#installations">Installations</a><a href="#normes">Normes</a><a href="#cout">Coût</a><a href="#rentabilite">Rentabilité</a><a href="#ameliorations">Améliorations</a><a href="#suite">Étapes</a>
+</nav>
+
+<section class="band" id="faisabilite"><div class="in">
+<h2>Le pont supérieur fixe la capacité</h2>
+<p>Longueur de pont nécessaire pour chaque programme, comparée aux 14,4 m utiles d'un véhicule de 15 m (le trait rouge). Hypothèses : fauteuils 2+2 espacés de 95 cm, lits de 1,90 × 0,75 m sur deux colonnes, deux escaliers.</p>
+<div class="panel bars" id="feas"></div>
+<h3 style="margin-top:26px">Comparaison des configurations conformes</h3>
+<p class="note">Indice de recette : un fauteuil vaut 1, une cabine-lit vaut 2,2 (prix de vente constaté sur les offres de lits en car longue distance, ordre de grandeur).</p>
+<div class="panel bars" id="cmp"></div>
+</div></section>
+
+<section class="band" id="plans" style="background:var(--panel)"><div class="in">
+<h2>Plans des deux ponts</h2>
+<p>Échelle 1:100 à l'écran, cotes en mètres. L'avant est à droite et les portes sont en bas, comme sur votre visuel. Le pont inférieur est le même pour les trois configurations.</p>
+<div class="tabs" role="group" aria-label="Configuration du pont supérieur">
+<button id="c-biz" data-c="biz" aria-pressed="true">Business 50 (recommandée)</button>
+<button id="c-mix" data-c="mix" aria-pressed="false">Mixte 26 + 6 lits</button>
+<button id="c-slp" data-c="slp" aria-pressed="false">Sleeper 10 lits + 10</button>
+</div>
+<div class="lab" id="upT">Pont supérieur</div>
+<div class="scroll"><svg id="up" class="plan" viewBox="-10 -14 1520 320" role="img" aria-label="Plan du pont supérieur"></svg></div>
+<div class="cap"><span id="upC"></span><span>Plancher à 2,14 m, hauteur sous plafond 1,74 m, deux trappes de toit pour l'évacuation</span></div>
+<div class="lab">Pont inférieur (services et équipage)</div>
+<div class="scroll"><svg id="lo" class="plan" viewBox="-10 -14 1520 320" role="img" aria-label="Plan du pont inférieur"></svg></div>
+<div class="cap"><span>Plancher bas à 0,32 m entre les essieux. Zone arrière surélevée à 1,05 m (hauteur libre 0,99 m) au-dessus du pont moteur.</span><span>Pointillés rouges : passages de roues</span></div>
+</div></section>
+
+<section class="band" id="coupe"><div class="in">
+<h2>4,00 m de haut se répartissent au centimètre près</h2>
+<div class="grid">
+<div class="panel"><svg id="sec" viewBox="-150 -20 600 480" style="width:100%;height:auto" role="img" aria-label="Coupe transversale"></svg></div>
+<div>
+<table class="stack">
+<thead><tr><th>Niveau</th><th class="n">Hauteur</th><th>Contenu</th></tr></thead>
+<tbody>
+<tr><td>Toit, climatisation encastrée</td><td class="n">3,88 à 4,00 m</td><td>Aucun groupe en saillie (sinon on dépasse 4 m)</td></tr>
+<tr><td>Pont supérieur</td><td class="n">1,74 m libres</td><td>Fauteuils et lits, porte-bagages à main réduits</td></tr>
+<tr><td>Plancher intermédiaire</td><td class="n">2,04 à 2,14 m</td><td>Gaines d'air, câblage, isolation phonique</td></tr>
+<tr><td>Pont inférieur</td><td class="n">1,72 m libres</td><td>Bar, cuisine, WC, cabine hôtesses, bagages</td></tr>
+<tr><td>Plancher bas</td><td class="n">0,32 m</td><td>Pas de soute dessous : les réservoirs vont en armoires</td></tr>
+</tbody></table>
+<p class="note" style="margin-top:12px">Un adulte de plus de 1,75 m doit baisser la tête dans les circulations : c'est le cas de tous les autocars double étage. Prévoyez des plafonds lisses et un éclairage encastré.</p>
+</div>
+</div>
+</div></section>
+
+<section class="band" id="interieurs" style="background:var(--panel)"><div class="in">
+<h2>Intérieurs : un niveau classe affaires, des matériaux homologués feu</h2>
+<div class="grid" id="zones"></div>
+</div></section>
+
+<section class="band" id="installations"><div class="in">
+<h2>Installations techniques</h2>
+<div class="grid" id="inst"></div>
+<h3 style="margin-top:26px">Eau à bord : 750 L de réservoirs</h3>
+<div class="panel bars" id="water"></div>
+<h3 style="margin-top:26px">Bilan de masse (Business 50, en charge)</h3>
+<p>La masse maximale autorisée est d'environ 26 t pour un trois-essieux. La marge restante est faible : il faut des aménagements légers (aluminium, composites) et limiter l'eau à 400 L au départ.</p>
+<div class="panel bars" id="mass"></div>
+</div></section>
+
+<section class="band" id="normes" style="background:var(--panel)"><div class="in">
+<h2>Normes et limites réglementaires</h2>
+<p>Référentiel de conception : directive UE 96/53/CE et règlements CEE-ONU, appliqués par les constructeurs à l'export. Dans les zones UEMOA, CEMAC et CEDEAO, faites valider le gabarit et les charges à l'essieu par le ministère des Transports du pays d'immatriculation.</p>
+<div class="scroll"><table class="stack" id="norms"><thead><tr><th>Exigence</th><th>Limite ou règle</th><th>Projet</th><th>Statut</th></tr></thead><tbody></tbody></table></div>
+</div></section>
+
+<section class="band" id="cout"><div class="in">
+<h2>Coût de fabrication : 0,40 à 0,67 M€ sur base chinoise</h2>
+<p>Estimation HT, départ usine, configuration Business 50. Prix de 2026 en ordre de grandeur, à confirmer par trois devis. 1 € = 655,957 FCFA (parité fixe).</p>
+<div class="scroll"><table id="cost"><thead><tr><th>Poste</th><th class="n">Bas (k€)</th><th class="n">Haut (k€)</th><th class="n">Bas (M FCFA)</th><th class="n">Haut (M FCFA)</th></tr></thead><tbody></tbody><tfoot></tfoot></table></div>
+<p class="note">Écarts selon la configuration : Mixte, environ +7 k€ (24 fauteuils en moins, 6 cabines-lits à 6 à 10 k€ chacune) ; Sleeper, environ +12 k€.</p>
+<h3 style="margin-top:26px">Scénarios d'approvisionnement (k€ HT)</h3>
+<div class="panel bars" id="scen"></div>
+<p class="note">Pour un véhicule livré en Afrique, ajoutez le transport maritime roulier (environ 15 à 30 k€) et les droits et taxes à l'import, qui varient selon le pays et le classement douanier (souvent 20 à 45 % de la valeur CAF). Faites chiffrer par un transitaire.</p>
+</div></section>
+
+<section class="band" id="rentabilite" style="background:var(--panel)"><div class="in">
+<h2>Rentabilité indicative d'une ligne</h2>
+<p>Changez les hypothèses. Le calcul utilise la configuration choisie dans les plans.</p>
+<div class="calc">
+<div><label for="r-cfg">Configuration</label><select id="r-cfg"><option value="biz">Business 50</option><option value="mix">Mixte 26 + 6 lits</option><option value="slp">Sleeper 10 + 10</option></select></div>
+<div><label for="r-p">Prix du billet fauteuil (FCFA)</label><input id="r-p" type="number" value="30000" step="1000" min="0"></div>
+<div><label for="r-o">Taux de remplissage (%)</label><input id="r-o" type="number" value="75" min="0" max="100"></div>
+<div><label for="r-t">Départs par mois</label><input id="r-t" type="number" value="26" min="0"></div>
+<div><label for="r-k">Distance d'un trajet (km)</label><input id="r-k" type="number" value="600" min="0"></div>
+<div><label for="r-f">Gasoil (FCFA/L)</label><input id="r-f" type="number" value="750" min="0"></div>
+<div><label for="r-x">Charges fixes par mois (M FCFA)</label><input id="r-x" type="number" value="6.9" step="0.1" min="0"></div>
+<div><label for="r-c">Investissement rendu (M FCFA)</label><input id="r-c" type="number" value="380" min="0"></div>
+</div>
+<div class="out" id="rout"></div>
+<p class="note" style="margin-top:12px">Exemple chiffré. Consommation de 38 L/100 km ; ventes du bar et des repas comptées à +10 % de la billetterie ; un lit vendu 2,2 fois le prix d'un fauteuil. Les charges fixes couvrent l'équipage, l'entretien, les pneus, l'assurance, les péages et les consommables. Résultat avant financement, amortissement, frais de structure et impôts.</p>
+</div></section>
+
+<section class="band" id="ameliorations"><div class="in">
+<h2>Ce que je change par rapport à votre visuel</h2>
+<div class="ideas" id="ideas"></div>
+</div></section>
+
+<section class="band" id="suite" style="background:var(--panel)"><div class="in">
+<h2>Étapes jusqu'à la livraison : 6 à 9 mois</h2>
+<div class="steps" id="steps"></div>
+</div></section>
+
+<footer class="band"><div class="in">Étude conceptuelle, non homologuée. Les essieux, la masse, la stabilité, l'évacuation, la résistance au feu, la ventilation, l'eau et les sanitaires sont à valider par le bureau d'études du constructeur et l'organisme d'homologation.</div></footer>
+
+<script>
+{
+const W=1500,H=255,$=i=>document.getElementById(i);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fr=(n,d=0)=>n.toLocaleString('fr-FR',{minimumFractionDigits:d,maximumFractionDigits:d});
+const DEFS='<defs><pattern id="st" width="14" height="14" patternUnits="userSpaceOnUse"><rect width="14" height="14" fill="#c7cde0"/><rect width="14" height="3" fill="#8a93b0"/></pattern><pattern id="hat" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="10" height="10" fill="#cfcfcf"/><rect width="3" height="10" fill="#9a9a9a"/></pattern><linearGradient id="gl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b5aa8"/><stop offset="1" stop-color="#0b1633"/></linearGradient></defs>';
+
+/* vehicle coords: x from front (cm), y from door side (cm). Drawn rotated 180°: front right, doors bottom */
+const R=(x,y,w,h,c,t,t2)=>{const X=W-x-w,Y=H-y-h;let s=`<rect x="${X}" y="${Y}" width="${w}" height="${h}" rx="4" class="${c}"/>`;
+ if(t)s+=`<text class="t" x="${X+w/2}" y="${Y+h/2-(t2?9:0)}">${t}</text>`;if(t2)s+=`<text class="t2" x="${X+w/2}" y="${Y+h/2+11}">${t2}</text>`;return s};
+const seat=(x,y)=>{const X=W-x-60,Y=H-y-46;return `<rect x="${X+10}" y="${Y}" width="50" height="46" rx="8" class="seat"/><rect x="${X}" y="${Y+2}" width="11" height="42" rx="4" class="back"/>`};
+const bed=(x,y)=>{const X=W-x-190,Y=H-y-75;return `<rect x="${X}" y="${Y}" width="190" height="75" rx="6" class="bed"/><rect x="${X+150}" y="${Y+10}" width="32" height="55" rx="8" class="pil"/>`};
+const shell=()=>`<rect x="0" y="0" width="${W}" height="${H}" rx="40" class="shell"/><rect x="8" y="8" width="${W-16}" height="${H-16}" rx="34" class="floor"/>`;
+const dims=()=>`<line class="dim" x1="0" y1="282" x2="${W}" y2="282"/><line class="dim" x1="0" y1="272" x2="0" y2="292"/><line class="dim" x1="${W}" y1="272" x2="${W}" y2="292"/><text class="dt" x="${W/2}" y="302">15,00 m hors tout · largeur 2,55 m (2,40 m intérieur)</text><text class="dt" x="${W-40}" y="-1">AVANT ▶</text>`;
+const arches=()=>[[225,100],[970,100],[1110,100]].map(([x,w])=>`<rect class="arch" x="${W-x-w}" y="0" width="${w}" height="26"/><rect class="arch" x="${W-x-w}" y="${H-26}" width="${w}" height="26"/>`).join('');
+
+const CFG={
+ biz:{name:'Business 50',a:[45,290,385,480,575,855,950,1045,1140,1235,1330],b:14,bedsA:[],bedsB:[],seats:50,beds:0},
+ mix:{name:'Mixte 26 + 6 lits',a:[45,290,385,480,575],b:8,bedsA:[860,1060,1260],bedsB:[860,1060,1260],seats:26,beds:6},
+ slp:{name:'Sleeper 10 lits + 10',a:[45],b:4,bedsA:[290,490,860,1060,1260],bedsB:[460,660,860,1060,1260],seats:10,beds:10}
+};
+function upper(k){
+ const c=CFG[k];let s=DEFS+shell();
+ s+=R(0,8,40,239,'tech','');
+ s+=R(155,7.5,130,65,'stair','Escalier','avant')+R(720,7.5,130,65,'stair','Escalier','central');
+ c.a.forEach(x=>{s+=seat(x,10)+seat(x,58)});
+ for(let i=0;i<c.b;i++){const x=45+95*i;s+=seat(x,150)+seat(x,198)}
+ c.bedsA.forEach(x=>s+=bed(x,15));c.bedsB.forEach(x=>s+=bed(x,165));
+ if(c.beds){const p=k=='mix'?855:(k=='slp'?455:0);if(p)s+=`<line x1="${W-p}" y1="10" x2="${W-p}" y2="${H-10}" stroke="#9c7a2c" stroke-width="4"/>`}
+ [400,1100].forEach(x=>s+=`<rect x="${W-x-60}" y="97" width="60" height="60" fill="none" stroke="#c8371e" stroke-width="2" stroke-dasharray="5 4"/>`);
+ s+=`<text class="t2" x="${W-430}" y="127">trappe</text><text class="t2" x="${W-1130}" y="127">trappe</text>`;
+ s+=`<text class="t2" x="${W-250}" y="128">allée ${c.beds&&k=='slp'?'50':'40'} cm</text>`;
+ return s+dims();
+}
+function lower(){
+ let s=DEFS+shell()+arches();
+ s+=R(8,20,45,215,'tech','')+R(80,160,70,65,'svc','Conducteur');
+ s+=R(45,0,100,9,'door')+R(725,0,100,9,'door');
+ s+=`<text class="t2" x="${W-95}" y="${H-18}">Porte 1</text>`;
+ s+=R(155,7.5,130,65,'stair','Escalier','avant');
+ s+=R(240,157.5,200,90,'crew','Cabine hôtesses','2 couchettes superposées');
+ s+=R(440,157.5,200,90,'svc','Cuisine','fours · frigo · évier');
+ s+=R(640,157.5,130,90,'wc','WC','eaux noires 200 L');
+ s+=R(770,157.5,190,90,'tech','Local eau','300 L + 100 L');
+ s+=R(290,7.5,90,85,'bag','Bagages','A');
+ s+=R(380,7.5,240,85,'bar','Bar à cocktails','machines · frigo · café');
+ s+=R(620,7.5,95,85,'bag','Bagages','B');
+ s+=R(720,12,130,62,'stair','Escalier central','Porte 2');
+ s+=R(850,7.5,110,85,'svc','Vestiaire','réserve');
+ s+=`<text class="t2" x="${W-520}" y="128">couloir 65 cm</text>`;
+ s+=`<line x1="${W-960}" y1="8" x2="${W-960}" y2="${H-8}" stroke="var(--ink)" stroke-width="3" stroke-dasharray="10 6"/>`;
+ s+=R(965,157.5,200,90,'crew','Couchette chauffeurs','195 × 80, hauteur 0,99 m');
+ s+=R(965,7.5,200,90,'bag','Bagages D','zone surélevée');
+ s+=R(1170,7.5,160,240,'bag','Soute E','trappes extérieures');
+ s+=R(1330,8,162,239,'eng','Moteur');
+ return s+dims();
+}
+function draw(k){
+ $('up').innerHTML=upper(k);$('upT').textContent='Pont supérieur : '+CFG[k].name;
+ const c=CFG[k];$('upC').textContent=`${c.seats} fauteuils${c.beds?' + '+c.beds+' cabines-lits':''} = ${c.seats+c.beds} places VIP`;
+ document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.c==k));
+ $('r-cfg').value=k;calc();
+ try{localStorage.setItem('busvip-cfg',k)}catch(e){}
+}
+document.querySelectorAll('.tabs button').forEach(b=>b.addEventListener('click',()=>draw(b.dataset.c)));
+$('lo').innerHTML=lower();
+
+/* elevation: doors side, front right. X = 1500 - x ; Y = 400 - h */
+(function(){
+ const X=x=>W-x,Y=h=>400-h;let s=DEFS;
+ s+=`<rect x="-60" y="400" width="1640" height="6" fill="#0a1330"/>`;
+ s+=`<path d="M10 ${Y(28)} L10 ${Y(380)} Q10 ${Y(400)} 40 ${Y(400)} L1420 ${Y(400)} Q1492 ${Y(398)} 1498 ${Y(330)} L1500 ${Y(60)} Q1500 ${Y(28)} 1470 ${Y(28)} Z" fill="#f4f6fb" stroke="#0b1633" stroke-width="3"/>`;
+ s+=`<rect x="30" y="${Y(372)}" width="1370" height="140" rx="16" fill="url(#gl)"/>`;
+ s+=`<path d="M1404 ${Y(372)} L1470 ${Y(372)} Q1494 ${Y(360)} 1496 ${Y(300)} L1497 ${Y(240)} L1404 ${Y(232)} Z" fill="url(#gl)"/>`;
+ s+=`<line x1="10" y1="${Y(205)}" x2="1498" y2="${Y(205)}" stroke="#c9a24a" stroke-width="4"/><text x="760" y="${Y(207)}" font-family="Montserrat" font-weight="800" font-size="26" fill="#0f1f4b" text-anchor="middle" dominant-baseline="middle" paint-order="stroke" stroke="#f4f6fb" stroke-width="10">APEX AFRICA · VIP</text>`;
+ s+=`<path d="M0 ${Y(170)} C500 ${Y(160)} 900 ${Y(120)} 1300 ${Y(60)} L1500 ${Y(40)} L1500 ${Y(28)} L0 ${Y(28)} Z" fill="#0f1f4b"/>`;
+ s+=`<path d="M0 ${Y(176)} C500 ${Y(166)} 900 ${Y(128)} 1300 ${Y(68)} L1500 ${Y(48)}" fill="none" stroke="#c9a24a" stroke-width="5"/>`;
+ [[X(960),X(825)],[X(725),X(150)]].forEach(([a,b])=>s+=`<rect x="${a+6}" y="${Y(200)}" width="${b-a-12}" height="96" rx="10" fill="url(#gl)"/>`);
+ s+=`<path d="M1452 ${Y(200)} L1497 ${Y(205)} L1498 ${Y(90)} L1452 ${Y(90)} Z" fill="url(#gl)"/>`;
+ [[825,725],[145,45]].forEach(([a,b])=>s+=`<rect x="${X(a)}" y="${Y(200)}" width="${a-b}" height="${200-34}" rx="6" fill="#1b2c5e" stroke="#c9a24a" stroke-width="3"/><line x1="${X(a)+(a-b)/2}" y1="${Y(198)}" x2="${X(a)+(a-b)/2}" y2="${Y(36)}" stroke="#c9a24a" stroke-width="2"/>`);
+ s+=`<rect x="${X(1330)}" y="${Y(110)}" width="160" height="58" rx="5" fill="none" stroke="#9aa6c8" stroke-width="2"/>`;
+ for(let i=0;i<6;i++)s+=`<line x1="20" y1="${Y(160-i*16)}" x2="150" y2="${Y(160-i*16)}" stroke="#9aa6c8" stroke-width="4"/>`;
+ [275,1020,1160].forEach(x=>s+=`<circle cx="${X(x)}" cy="${Y(52)}" r="62" fill="#0b1633"/><circle cx="${X(x)}" cy="${Y(52)}" r="52" fill="#1d1f24"/><circle cx="${X(x)}" cy="${Y(52)}" r="30" fill="#b9bfcc"/><circle cx="${X(x)}" cy="${Y(52)}" r="9" fill="#5b6272"/>`);
+ 
+ const lv=(h,t)=>`<line x1="1505" y1="${Y(h)}" x2="1560" y2="${Y(h)}" stroke="#c9a24a" stroke-width="2"/><text x="1566" y="${Y(h)+6}" font-size="18" fill="#e9ecf5">${t}</text>`;
+ s+=lv(400,'4,00')+lv(214,'2,14')+lv(32,'0,32')+lv(0,'sol');
+ s+=`<line x1="-50" y1="0" x2="-50" y2="400" stroke="#c9a24a" stroke-width="2"/><text x="-56" y="205" font-size="20" fill="#e9ecf5" text-anchor="end" transform="rotate(-90 -60 200)">4,00 m</text>`;
+ s+=`<line x1="0" y1="432" x2="1500" y2="432" stroke="#c9a24a" stroke-width="2"/><text x="750" y="458" font-size="20" fill="#e9ecf5" text-anchor="middle">15,00 m · empattement 7,45 m + essieu suiveur 1,40 m</text>`;
+ s+=`<text x="1490" y="-8" font-size="18" fill="#c9a24a" text-anchor="end">AVANT ▶</text><text x="0" y="-8" font-size="18" fill="#c9a24a">Côté portes (droit)</text>`;
+ $('elev').innerHTML=s;
+})();
+
+/* cross section */
+(function(){
+ const Y=h=>400-h;let s='';
+ s+=`<path d="M0 ${Y(20)} L0 ${Y(370)} Q0 ${Y(400)} 30 ${Y(400)} L225 ${Y(400)} Q255 ${Y(400)} 255 ${Y(370)} L255 ${Y(20)} Z" fill="var(--panel)" stroke="var(--navy2)" stroke-width="4"/>`;
+ s+=`<rect x="6" y="${Y(214)}" width="243" height="10" fill="#9c7a2c"/><rect x="6" y="${Y(32)}" width="243" height="12" fill="#9c7a2c"/>`;
+ const st=(x)=>`<rect x="${x}" y="${Y(262)}" width="46" height="14" rx="4" fill="#e9dcc2" stroke="#8a6d2c"/><rect x="${x+2}" y="${Y(330)}" width="42" height="70" rx="6" fill="var(--navy2)"/>`;
+ s+=st(10)+st(58)+st(152)+st(200);
+ s+=`<rect x="8" y="${Y(122)}" width="88" height="90" fill="#dfe6f7" stroke="#5a6aa0"/><rect x="160" y="${Y(122)}" width="88" height="90" fill="#f3e3bd" stroke="#9c7a2c"/>`;
+ s+=`<rect x="8" y="${Y(204)}" width="88" height="40" fill="#dfe6f7" stroke="#5a6aa0"/><rect x="160" y="${Y(204)}" width="88" height="40" fill="#f3e3bd" stroke="#9c7a2c"/>`;
+ const tx=(x,y,t,a='start',c='var(--ink)')=>`<text x="${x}" y="${y}" font-size="15" fill="${c}" text-anchor="${a}">${t}</text>`;
+ s+=tx(48,Y(80),'Cuisine','middle')+tx(204,Y(80),'Bar','middle')+tx(128,Y(150),'couloir','middle','var(--mute)')+tx(128,Y(250),'allée','middle','var(--mute)');
+ const dv=(x,h1,h2,t)=>`<line x1="${x}" y1="${Y(h1)}" x2="${x}" y2="${Y(h2)}" stroke="#c8371e" stroke-width="2"/><line x1="${x-6}" y1="${Y(h1)}" x2="${x+6}" y2="${Y(h1)}" stroke="#c8371e" stroke-width="2"/><line x1="${x-6}" y1="${Y(h2)}" x2="${x+6}" y2="${Y(h2)}" stroke="#c8371e" stroke-width="2"/>`+tx(x-12,(Y(h1)+Y(h2))/2+5,t,'end');
+ s+=dv(-20,214,388,'1,74 m')+dv(-20,32,204,'1,72 m')+dv(-90,0,400,'4,00 m');
+ s+=`<line x1="0" y1="${Y(-15)}" x2="255" y2="${Y(-15)}" stroke="var(--mute)" stroke-width="2"/>`+tx(128,Y(-38),'2,55 m (2,40 intérieur)','middle');
+ s+=tx(270,Y(300),'Fauteuils 2+2')+tx(270,Y(282),'allée 40 cm','start','var(--mute)')+tx(270,Y(120),'Services')+tx(270,Y(102),'couloir 65 cm','start','var(--mute)')+tx(270,Y(395),'Clim encastrée','start','var(--mute)');
+ $('sec').innerHTML=s;
+})();
+
+/* bars */
+const bars=(id,rows,max,mark)=>{$(id).innerHTML=rows.map(r=>`<div class="r"><span>${esc(r[0])}</span><div class="track"><div class="fill ${r[3]||''}" style="width:${Math.min(100,r[1]/max*100)}%"></div>${mark?`<div class="mark" style="left:${mark/max*100}%"></div>`:''}</div><span class="num">${esc(r[2])}</span></div>`).join('')};
+bars('feas',[['Programme demandé (10 lits + 50)',22.4,'≈ 22,4 m','red'],['Business 50',14.2,'14,2 m'],['Mixte 26 + 6 lits',14.1,'14,1 m'],['Sleeper 10 + 10',14.1,'14,1 m'],['Disponible (15 m hors tout)',14.4,'14,4 m','gold']],24,14.4);
+bars('cmp',[['Business 50 : 50 places',50,'indice 50','gold'],['Mixte : 26 + 6 lits = 32',39.2,'indice 39'],['Sleeper : 10 + 10 lits = 20',32,'indice 32']],50);
+bars('water',[['Eau potable (inox alimentaire, filtre UV)',300,'300 L'],['Eau de chasse WC',100,'100 L'],['Eaux noires (sous le WC surélevé)',200,'200 L','red'],['Eaux grises (2 × 75 L sous les éviers)',150,'150 L']],300);
+bars('mass',[['Véhicule carrossé vide',18.8,'18,8 t'],['Aménagements VIP',1.2,'1,2 t'],['Eau et équipage (4)',0.7,'0,7 t'],['50 passagers × 75 kg',3.75,'3,75 t'],['Bagages 50 × 20 kg',1.0,'1,0 t'],['Total en charge',25.45,'25,45 t / 26 t','gold']],26);
+
+/* zones */
+const Z=[
+['Fauteuils VIP (étage)',['Écartement 95 cm, largeur 50 cm, inclinaison 145°','Repose-jambes électrique, appui-tête 4 voies','Cuir ou similicuir classé feu (UN R118)','USB-C 60 W, chargeur à induction, écran tactile 10"','Ceinture 3 points, liseuse LED, tablette']],
+['Cabines-lits (Mixte, Sleeper)',['Lit de 190 × 75 cm, matelas à mémoire de forme de 12 cm','Cloisons et porte coulissante, rideau occultant','Filet ou ceinture de retenue (obligatoire en roulage)','Aérateur individuel, écran 13", prise, casier','Détecteur de fumée par groupe de cabines']],
+['Ambiance',['Éclairage LED blanc et or, modes jour et nuit','Sol vinyle effet bois antidérapant','Vitrage athermique teinté, rideaux motorisés','Isolation phonique du plancher intermédiaire','Logo APEX AFRICA rétroéclairé en haut des escaliers']],
+['Bar à cocktails',['Comptoir en surface minérale avec rebord anti-glisse','Distributeur de cocktails à cartouches (6 à 8 recettes)','Frigo 24 V de 150 L et machine à espresso','Verres incassables, rangements verrouillables','Vente par QR code ou carte, service à la place']],
+['Cuisine (réchauffage)',['2 fours mixtes micro-ondes et convection','Chauffe-plats, frigo 24 V de 220 L','Évier à eau potable, poubelles de tri compactes','Chariot de service sanglé','100 % électrique : aucun gaz à bord']],
+['WC',['Cuvette à chasse d\'eau claire sur podium (réservoir dessous)','Lavabo, miroir, extraction d\'air','Détecteur de fumée et bouton d\'appel','Revêtements lavables antibactériens']],
+['Équipage',['Cabine hôtesses : 2 couchettes superposées, casiers, interphone','Couchette chauffeurs à l\'arrière, au calme, verrouillable','Elle permet le double équipage sur les longues lignes','Poste de conduite : siège suspendu, caméras 360°, aides à la conduite']]
+];
+$('zones').innerHTML=Z.map(z=>`<div class="panel zone"><h3>${z[0]}</h3><ul>${z[1].map(l=>`<li>${l}</li>`).join('')}</ul></div>`).join('');
+const I=[
+['Électricité de bord',['3e alternateur 28 V / 300 A dédié aux services','Batterie lithium LFP de 24 V / 400 Ah (environ 10 kWh)','Onduleur à sinus pur de 5 kW, prise de quai 230 V / 32 A','Délestage automatique : fours, puis cocktails, puis confort','Pointe des services d\'environ 6 kW, ramenée à 5 kW maximum']],
+['Climatisation',['2 groupes de toit encastrés tropicalisés, environ 35 kW de froid chacun','Un circuit par étage, filtres anti-poussière','Diffusion par fente au plafond et buse individuelle','Ventilation forcée des cabines et de la couchette']],
+['Sécurité',['Extinction automatique du compartiment moteur','Détection de fumée : WC, cabines, couchettes, local technique','Issues de secours, marteaux, 2 trappes de toit par étage (UN R107)','Balisage lumineux au sol, extincteurs à chaque étage']],
+['Connectivité et exploitation',['Starlink utilisable en roulage, routeur 4G/5G multi-SIM','Wi-Fi sur les deux étages, serveur de films à bord','8 caméras avec enregistrement, géolocalisation, suivi de consommation','Embarquement par QR code relié à la billetterie']]
+];
+$('inst').innerHTML=I.map(z=>`<div class="panel zone"><h3>${z[0]}</h3><ul>${z[1].map(l=>`<li>${l}</li>`).join('')}</ul></div>`).join('');
+
+/* norms */
+const N=[
+['Longueur','≤ 15,00 m (véhicule rigide de plus de 2 essieux, directive UE 96/53/CE)','15,00 m','ok'],
+['Largeur','≤ 2,55 m','2,55 m','ok'],
+['Hauteur','≤ 4,00 m (UE ; certains pays tolèrent plus)','4,00 m, clim encastrée','ok'],
+['Masse maximale','≈ 26 t pour 3 essieux (UE) ; charges à l\'essieu à vérifier localement','25,45 t en charge','w:Marge faible'],
+['Construction (UN R107)','Allées, 2 escaliers, issues de secours selon le nombre de passagers par étage','Conçu en ce sens','ok'],
+['Retournement (UN R66)','Résistance de la structure au retournement','Calcul constructeur','w:À certifier'],
+['Sièges et ceintures (UN R80, R14, R16)','Ceinture 3 points sur chaque fauteuil ; retenue sur chaque lit','Prévu','ok'],
+['Matériaux (UN R118)','Comportement au feu des garnitures','Spécifié','ok'],
+['Lits passagers en roulage','Pas de cadre européen dédié : réception à titre isolé ou nationale','Mixte et Sleeper','w:Démarche spécifique'],
+['Cuisine','Pas de gaz ; appareils fixés ; détection incendie','100 % électrique','ok'],
+['Alcool à bord','Licence de vente selon chaque pays traversé','À obtenir','w:Administratif']
+];
+$('norms').querySelector('tbody').innerHTML=N.map(n=>`<tr><td>${n[0]}</td><td>${n[1]}</td><td>${n[2]}</td><td>${n[3]=='ok'?'<span class="ok">Conforme</span>':'<span class="warn">'+n[3].slice(2)+'</span>'}</td></tr>`).join('');
+
+/* cost */
+const E=655.957,C=[
+['Véhicule de base : double étage de 15 m, 3 essieux, moteur Euro V/VI de 430 à 480 ch, boîte auto',200,280],
+['50 fauteuils VIP (145°, repose-jambes, écran, USB-C)',60,110],
+['Cuisine : fours, chauffe-plats, frigo, évier',18,35],
+['Bar à cocktails : distributeur, frigo, café, comptoir',15,30],
+['WC, réservoirs d\'eau et pompes',15,28],
+['Cabine hôtesses et couchette chauffeurs',8,15],
+['Électricité des services : alternateur, lithium, onduleur, prise de quai',15,25],
+['Climatisation tropicalisée renforcée',15,30],
+['Multimédia et connectivité : écrans, Starlink, Wi-Fi, caméras, géolocalisation',20,40],
+['Sécurité incendie et évacuation',8,15],
+['Design intérieur, ingénierie, homologation et essais',25,60]];
+const lo=C.reduce((a,c)=>a+c[1],0),hi=C.reduce((a,c)=>a+c[2],0);
+$('cost').querySelector('tbody').innerHTML=C.map(c=>`<tr><td>${c[0]}</td><td class="n">${c[1]}</td><td class="n">${c[2]}</td><td class="n">${fr(c[1]*E/1000,1)}</td><td class="n">${fr(c[2]*E/1000,1)}</td></tr>`).join('');
+$('cost').querySelector('tfoot').innerHTML=`<tr><td>Total HT départ usine</td><td class="n">${lo}</td><td class="n">${hi}</td><td class="n">${fr(lo*E/1000,0)}</td><td class="n">${fr(hi*E/1000,0)}</td></tr>`;
+const S=[['A. Base chinoise, aménagée VIP en usine',lo,hi,'gold'],['B. Base européenne premium, aménagement spécialisé',950,1300],['C. Programme complet hors gabarit (articulé de 18,75 m) : non recommandé',1600,2200,'red']];
+$('scen').innerHTML=S.map(r=>`<div class="r"><span>${r[0]}</span><div class="track"><div class="fill ${r[3]||''}" style="margin-left:${r[1]/2200*100}%;width:${(r[2]-r[1])/2200*100}%"></div></div><span class="num">${fr(r[1])} à ${fr(r[2])}</span></div>`).join('');
+
+/* ROI */
+function calc(){
+ const v=i=>+$(i).value||0,c=CFG[$('r-cfg').value];
+ const tix=(c.seats+c.beds*2.2)*v('r-p')*v('r-o')/100*v('r-t');
+ const rev=tix*1.1,fuel=v('r-k')*0.38*v('r-f')*v('r-t'),fix=v('r-x')*1e6,m=rev-fuel-fix;
+ const pb=m>0?v('r-c')*1e6/m:0;
+ $('rout').innerHTML=[[fr(rev/1e6,1)+' M','Recettes / mois (FCFA)'],[fr((fuel+fix)/1e6,1)+' M','Charges directes / mois'],[fr(m/1e6,1)+' M','Marge d\'exploitation / mois'],[m>0?fr(pb,0)+' mois':'Non rentable','Retour sur investissement']].map(o=>`<div><b>${o[0]}</b><span>${o[1]}</span></div>`).join('');
+}
+document.querySelectorAll('.calc input').forEach(e=>e.addEventListener('input',calc));
+$('r-cfg').addEventListener('change',e=>draw(e.target.value));
+
+const ID=[
+['Capacité réelle à l\'étage','50 fauteuils espacés de 95 cm OU une version mixte avec lits. Votre visuel les met à environ 70 cm : impossible de s\'allonger, et le confort ne serait pas VIP.'],
+['Couchette chauffeurs à l\'arrière','On la loge dans la zone surélevée au-dessus des essieux (0,99 m de hauteur libre, parfait pour un lit). Cela libère 2 m au centre pour le bar et la cuisine, et le chauffeur dort loin des portes.'],
+['Réservoirs en armoires techniques','Sous un plancher bas à 32 cm, il n\'y a pas de place pour des réservoirs (garde au sol). On les loge dans le local eau, sous le WC surélevé et sous les éviers, avec les trappes de remplissage regroupées.'],
+['Bagages répartis sur 5 zones','Environ 9 m³ au total, dont une soute arrière accessible de l\'extérieur pour charger vite. Vous pouvez y faire du fret express de colis : un revenu en plus.'],
+['Rang panoramique vendu plus cher','La première rangée de l\'étage, derrière le pare-brise, se vend 20 à 30 % plus cher : 4 places au meilleur rendement du car.'],
+['Revenus annexes intégrés','Bar et repas payés par QR code, Wi-Fi Starlink premium, écrans publicitaires, colis en soute. Cible : +10 à 15 % sur la billetterie.']
+];
+$('ideas').innerHTML=ID.map(i=>`<div><h3>${i[0]}</h3><p>${i[1]}</p></div>`).join('');
+const ST=[['Mois 0','Choisir la configuration et les lignes ciblées ; valider le gabarit avec le ministère des Transports.'],['Mois 1','Consultation de 3 constructeurs (chinois et européen) sur ce cahier des charges ; comparer les devis.'],['Mois 2','Plans d\'exécution par le bureau d\'études du constructeur ; validation de la maquette intérieure.'],['Mois 3 à 7','Fabrication, aménagement, essais d\'homologation (retournement, feu, masse).'],['Mois 8 à 9','Recette en usine, transport roulier, dédouanement, immatriculation, formation de l\'équipage.']];
+$('steps').innerHTML=ST.map(s=>`<div><b>${s[0]}</b><p>${s[1]}</p></div>`).join('');
+
+let k0='biz';try{k0=localStorage.getItem('busvip-cfg')||'biz'}catch(e){}
+draw(CFG[k0]?k0:'biz');
+addEventListener('claude:export',e=>e.detail.setRows('#cost',C.map(c=>({Poste:c[0],'Bas k€':c[1],'Haut k€':c[2]}))));
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
