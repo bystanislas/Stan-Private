@@ -116,7 +116,7 @@ async function handle(from: string, text: string) {
   }
 
   // Merveilles de Dieu : « grâce … » → carnet d'action de grâce du mois
-  if (["grâce", "grace", "grâces", "graces", "merci", "gloire", "thanks", "praise"].includes(cmd) && arg) {
+  if (["grâce", "grace", "grâces", "graces", "merveille", "thanks", "praise"].includes(cmd) && arg) {
     const text = arg.replace(/^\s*(seigneur|lord)[\s,]*(je te rends gr[aâ]ce|i thank you|thank you)\s*(pour|for)?\s*[:,….]*\s*/i, "").trim() || arg;
     let n = 0;
     await mutate(link.space_id, (s) => {
