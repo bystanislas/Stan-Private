@@ -146,6 +146,16 @@ Pick the entry type, write or **dictate**, then Save:
 - Send via **WhatsApp**, **Share** (native phone menu), **Email**, **Copy**, **Automation** (webhook).
 - 14-day chart, unlocked **Achievements**, and an **archive** of automatic reviews.
 
+### God's wonders
+
+A thanksgiving notebook, month by month: **“Lord, I thank you for…”**.
+- **More → God's wonders** menu, or the **+** button → **Thanks**.
+- Write (or dictate) only the end of the sentence: “my family's health”, “that signed contract”. Pick the month if you are catching up on a past one.
+- All 12 months of the year are shown, with a wonders counter and a gauge of filled months. The ‹ › arrows switch years.
+- Tap a wonder to edit or delete it. Share a month or the whole year on WhatsApp, or copy it.
+- On the 1st of each month, a notification invites you to write what God did in the past month. Your thanks also appear in the monthly and yearly reviews.
+- Via WhatsApp: `thanks my mother's healing`.
+
 ## 6. Gauges, score and levels
 
 | Gauge | Calculation |
@@ -209,6 +219,7 @@ Once sync is on and your number is saved in **Settings → Profile**, message th
 | `done 2` | checks off task #2 in the list |
 | `idea …`, `win …`, `mistake …`, `doubt …`, `lesson …`, `question …`, `gratitude …` | adds a journal entry |
 | `summary` | sends back today's summary |
+| `thanks …` | adds a wonder: “Lord, I thank you for …” |
 | **any question** (or `jarvis …`) | **Jarvis** answers and can act: “move my bank meeting to friday 3pm”, “what should I prioritize?” |
 | `english` / `français` | switches the language of the bot **and** the app |
 | `help` | lists the commands |

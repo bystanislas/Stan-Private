@@ -392,3 +392,20 @@ textarea { resize: vertical; }
 .conn .st.ok { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); }
 .conn .st.ko { background: color-mix(in srgb, #C2410C 14%, transparent); color: #C2410C; }
 .conn .st.opt { background: var(--surface-2); color: var(--muted); }
+
+/* ---------- Merveilles de Dieu ---------- */
+.grace-hero { background: linear-gradient(135deg, color-mix(in srgb, var(--gold) 14%, var(--surface)), var(--surface)); border-color: color-mix(in srgb, var(--gold) 30%, var(--line)); }
+.grace-pre { margin: 0 0 10px; font-family: Georgia, "Times New Roman", serif; font-style: italic; font-size: 1.25rem; color: var(--gold); }
+.sel-sm { height: 40px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); padding: 0 10px; max-width: 46%; }
+.grace-year { display: flex; align-items: center; justify-content: space-between; margin: 18px 0 8px; }
+.grace-year > div { text-align: center; } .grace-year b { display: block; font-size: 1.4rem; } .grace-year small { color: var(--muted); }
+.grace-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); margin-top: 14px; }
+.grace-month { margin: 0; } .grace-month.future { opacity: .55; }
+.grace-month.now { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold) inset; }
+.gm-h { display: flex; align-items: center; justify-content: space-between; } .gm-h h3 { margin: 0; font-size: 1.05rem; }
+.gm-n { font-weight: 800; color: var(--gold); font-size: 1.1rem; }
+.gm-tag { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 99px; background: color-mix(in srgb, var(--gold) 16%, transparent); color: var(--gold); vertical-align: middle; }
+.gm-list { list-style: none; margin: 10px 0 4px; padding: 0; display: grid; gap: 2px; }
+.gm-list li { display: flex; gap: 10px; padding: 7px 6px; border-radius: 9px; cursor: pointer; line-height: 1.4; }
+.gm-list li:hover { background: var(--surface-2); }
+.gm-d { flex: 0 0 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; font-size: 12px; font-weight: 700; background: color-mix(in srgb, var(--gold) 14%, transparent); color: var(--gold); }

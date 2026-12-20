@@ -8,13 +8,13 @@ import * as C from './core.js';
 import { L as LL, tr, translateDom, setLang, getLang, detectLang, locale } from './i18n.js';
 const { AREAS, JTYPES } = C;
 
-const ui = { taskTab: 'today', goalH: 'month', goalRef: new Date(), projTab: 'doing', agRef: new Date(), agSel: ymd(), jFilter: 'all', jType: 'note', vArea: 'all', rKind: 'day', rRef: new Date(), pq: '' };
+const ui = { taskTab: 'today', goalH: 'month', goalRef: new Date(), projTab: 'doing', agRef: new Date(), agSel: ymd(), jFilter: 'all', jType: 'note', vArea: 'all', rKind: 'day', rRef: new Date(), pq: '', gYear: new Date().getFullYear(), gMonth: new Date().getMonth() };
 
 /* ================= Rendu & routage ================= */
 const NAV = [
   ['today', "Aujourd'hui", 'home'], ['jarvis', 'Jarvis', 'sparkles'], ['tasks', 'Tâches', 'check'], ['agenda', 'Agenda', 'calendar'],
   ['vision', 'Vision board', 'image'], ['goals', 'Objectifs', 'target'], ['projects', 'Projets', 'folder'],
-  ['journal', 'Journal', 'book'], ['people', 'Personnes', 'users'], ['habits', 'Habitudes', 'repeat'],
+  ['journal', 'Journal', 'book'], ['graces', 'Merveilles de Dieu', 'heart'], ['people', 'Personnes', 'users'], ['habits', 'Habitudes', 'repeat'],
   ['reports', 'Rapports', 'chart'], ['templates', 'Modèles', 'layers'], ['guide', "Mode d'emploi", 'help'], ['settings', 'Réglages', 'settings'],
 ];
 function route() { const [n, q] = location.hash.replace(/^#\/?/, '').split('?'); return { name: n || 'today', params: Object.fromEntries(new URLSearchParams(q || '')) }; }
@@ -264,6 +264,36 @@ VIEWS.journal = () => {
   </section>
   <div class="chips scroll">${[['all', 'Tout'], ['victoire', 'Victoires'], ['lessons', 'Erreurs & leçons'], ['doubts', 'Doutes & questions'], ['idee', 'Idées'], ['resume', 'Résumés auto'], ['ia', 'Analyses IA']].map(([k, l]) => `<button class="chip ${ui.jFilter === k ? 'on' : ''}" data-act="seg" data-k="jFilter" data-v="${k}">${l}</button>`).join('')}</div>
   ${Object.keys(groups).length ? Object.entries(groups).map(([d, js]) => `<section class="group"><h3 class="gh">${relDay(d)}</h3><div class="card flush">${js.map(journalItem).join('')}</div></section>`).join('') : empty('book', 'Journal vide', 'Écris ou dicte ta première entrée.')}`;
+};
+
+/* ---------- Merveilles de Dieu : carnet d'action de grâce, mois par mois ---------- */
+const GRACE_RX = /^\s*(seigneur|lord)[\s,]*(je te rends gr[aâ]ce|i thank you|thank you)\s*(pour|for)?\s*[:,…\.]*\s*/i;
+const graceClean = (t) => t.replace(GRACE_RX, '').trim();
+const monthName = (y, m) => cap(new Intl.DateTimeFormat(locale(), { month: 'long' }).format(new Date(y, m, 1)));
+const gracesOf = (y) => { const by = Array.from({ length: 12 }, () => []); (S().graces || []).filter((g) => g.date?.startsWith(y + '-')).sort((a, b) => a.date.localeCompare(b.date) || (a.created || '').localeCompare(b.created || '')).forEach((g) => by[+g.date.slice(5, 7) - 1].push(g)); return by; };
+function graceText(y, m) {
+  const by = gracesOf(y), months = m == null ? by.map((l, i) => [i, l]).filter(([, l]) => l.length) : [[m, by[m]]];
+  return [`🙏 *${LL('Merveilles de Dieu', 'God’s wonders')} — ${m == null ? y : monthName(y, m) + ' ' + y}*`, LL('Seigneur, je te rends grâce pour :', 'Lord, I thank you for:'),
+    ...months.flatMap(([i, l]) => [...(m == null ? ['', `*${monthName(y, i)}*`] : ['']), ...l.map((g) => `• ${g.text}`)])].join('\n');
+}
+VIEWS.graces = () => {
+  const y = ui.gYear, now = new Date(), cur = y === now.getFullYear() ? now.getMonth() : -1;
+  const by = gracesOf(y), total = by.reduce((n, l) => n + l.length, 0), filled = by.filter((l) => l.length).length;
+  const order = cur >= 0 ? [...Array(12).keys()].filter((i) => i <= cur).reverse().concat([...Array(12).keys()].filter((i) => i > cur)) : [...Array(12).keys()];
+  const mSel = Math.min(Math.max(ui.gMonth, 0), 11);
+  return `<div data-notr>${head(LL('Merveilles de Dieu', 'God’s wonders'), LL('Chaque mois, écris ce que Dieu a fait pour toi.', 'Each month, write down what God has done for you.'), `<button class="btn ghost" data-act="graceShare" ${total ? '' : 'disabled'}>${icon('wa', 18)}<span class="hide-sm">${LL('Partager l’année', 'Share the year')}</span></button>`)}
+  <section class="card grace-hero">
+    <p class="grace-pre">${LL('Seigneur, je te rends grâce pour…', 'Lord, I thank you for…')}</p>
+    <form data-grace><div class="ta-wrap"><textarea id="gtext" name="text" rows="3" placeholder="${LL('la santé de ma famille, ce contrat signé, cette rencontre…', 'my family’s health, that signed contract, that meeting…')}"></textarea></div>
+    <div class="btns"><select name="month" aria-label="${LL('Mois', 'Month')}" class="sel-sm">${[...Array(12).keys()].map((i) => `<option value="${i}" ${i === mSel ? 'selected' : ''}>${monthName(y, i)} ${y}</option>`).join('')}</select><button type="button" class="btn ghost" data-act="dictate" data-target="gtext">${icon('mic', 18)} ${LL('Dicter', 'Dictate')}</button><span class="sp"></span><button class="btn primary">${icon('heart', 18)} ${LL('Rendre grâce', 'Give thanks')}</button></div></form>
+  </section>
+  <div class="grace-year"><button class="icon-btn" data-act="graceYear" data-d="-1" aria-label="${LL('Année précédente', 'Previous year')}">${icon('left', 20)}</button><div><b>${y}</b><small>${total} ${LL(total > 1 ? 'merveilles' : 'merveille', total > 1 ? 'wonders' : 'wonder')} · ${filled}/12 ${LL('mois', 'months')}</small></div><button class="icon-btn" data-act="graceYear" data-d="1" aria-label="${LL('Année suivante', 'Next year')}">${icon('right', 20)}</button></div>
+  ${bar(Math.round((filled / 12) * 100), 'gold')}
+  <div class="grace-grid">${order.map((i) => { const l = by[i], future = cur >= 0 && i > cur; return `<section class="card grace-month ${i === cur ? 'now' : ''} ${future ? 'future' : ''}">
+    <div class="gm-h"><h3>${monthName(y, i)}${i === cur ? ` <span class="gm-tag">${LL('ce mois', 'this month')}</span>` : ''}</h3><span class="gm-n">${l.length || ''}</span></div>
+    ${l.length ? `<ul class="gm-list">${l.map((g) => `<li data-act="editGrace" data-id="${g.id}"><span class="gm-d">${+g.date.slice(8, 10)}</span><span>${esc(g.text)}</span></li>`).join('')}</ul>` : `<p class="muted small">${future ? LL('À venir…', 'Coming…') : LL('Pas encore de merveille notée.', 'No wonder written yet.')}</p>`}
+    <div class="btns"><button class="btn ghost sm" data-act="graceAdd" data-m="${i}">${icon('plus', 16)} ${LL('Ajouter', 'Add')}</button>${l.length ? `<button class="btn ghost sm" data-act="graceShare" data-m="${i}">${icon('wa', 16)}</button><button class="btn ghost sm" data-act="graceCopy" data-m="${i}" aria-label="${LL('Copier', 'Copy')}">${icon('copy', 16)}</button>` : ''}</div>
+  </section>`; }).join('')}</div></div>`;
 };
 
 VIEWS.people = () => {
@@ -609,12 +639,21 @@ function journalForm(j) {
     onDelete: () => { if (j.audioId) blobDel(j.audioId); C.remove('journal', j.id); },
   });
 }
+function graceForm(g) {
+  openForm({
+    title: LL('Merveille de Dieu', 'God’s wonder'), values: g,
+    fields: [{ name: 'date', label: LL('Date', 'Date'), type: 'date' }, { name: 'text', label: LL('Seigneur, je te rends grâce pour…', 'Lord, I thank you for…'), type: 'textarea', rows: 5 }],
+    extra: `<div class="btns"><a class="btn ghost sm" target="_blank" rel="noopener" href="${C.waLink(LL('Seigneur, je te rends grâce pour ', 'Lord, I thank you for ') + g.text)}">${icon('wa', 16)} WhatsApp</a></div>`,
+    onSubmit: (d) => C.upsert('graces', { ...g, ...d, text: graceClean(d.text || g.text) }),
+    onDelete: () => C.remove('graces', g.id),
+  });
+}
 function habitForm(h = {}) {
   openForm({ title: h.id ? 'Habitude' : 'Nouvelle habitude', values: h, focus: !h.id, fields: [{ name: 'title', label: 'Habitude', required: true, ph: 'Ex : 30 min de sport' }], onSubmit: (d) => C.upsert('habits', { log: {}, ...h, ...d }), onDelete: h.id ? () => C.remove('habits', h.id) : null });
 }
 
 function captureSheet() {
-  const kinds = [['task', 'Tâche', 'check'], ['journal', 'Journal', 'book'], ['event', 'Rendez-vous', 'calendar'], ['person', 'Personne', 'users'], ['project', 'Projet', 'folder'], ['goal', 'Objectif', 'target'], ['vision', 'Vision', 'image'], ['habit', 'Habitude', 'repeat']];
+  const kinds = [['task', 'Tâche', 'check'], ['journal', 'Journal', 'book'], ['event', 'Rendez-vous', 'calendar'], ['person', 'Personne', 'users'], ['project', 'Projet', 'folder'], ['goal', 'Objectif', 'target'], ['vision', 'Vision', 'image'], ['habit', 'Habitude', 'repeat'], ['grace', 'Grâce', 'heart']];
   openSheet('Capturer', `${quickAdd('qa3')}<p class="hint">Tape ou dicte : « Réunion investisseurs vendredi 15h !! »</p><div class="capture-grid">${kinds.map(([k, l, i]) => `<button class="cap" data-act="capKind" data-k="${k}">${icon(i, 22)}<span>${l}</span></button>`).join('')}</div><button class="btn ghost block" data-act="voiceNote">${icon('mic', 18)} Note vocale</button>`, { focus: true });
 }
 function moreSheet() {
@@ -720,6 +759,11 @@ const A = {
   newPerson: () => personForm(),
   editPerson: (d) => personForm(C.byId('people', d.id)),
   editJournal: (d) => journalForm(C.byId('journal', d.id)),
+  editGrace: (d) => graceForm(C.byId('graces', d.id)),
+  graceYear: (d) => { ui.gYear += +d.d; render(); },
+  graceAdd: (d) => { ui.gMonth = +d.m; render(); const t = $('#gtext'); t?.scrollIntoView({ behavior: 'smooth', block: 'center' }); setTimeout(() => t?.focus(), 250); },
+  graceShare: (d) => window.open(C.waLink(graceText(ui.gYear, d.m == null ? null : +d.m)), '_blank', 'noopener'),
+  graceCopy: (d) => copy(graceText(ui.gYear, d.m == null ? null : +d.m)),
   newHabit: () => habitForm(),
   editHabit: (d) => habitForm(C.byId('habits', d.id)),
   habit: (d) => { const h = C.byId('habits', d.id), k = d.d || ymd(); if (h.log[k]) { delete h.log[k]; C.addXP(-5); } else { h.log[k] = true; C.addXP(5); } C.commit(); },
@@ -738,7 +782,7 @@ const A = {
     else if (navigator.share) navigator.share({ title: r.title, text: r.text }).catch(() => {});
     else copy(r.text);
   },
-  capKind: (d) => { closeSheet(); setTimeout(() => ({ task: () => taskForm(), journal: () => (location.hash = '#/journal'), event: () => eventForm({ date: ymd() }), person: () => personForm(), project: () => projectForm(), goal: () => goalForm(), vision: () => visionForm(), habit: () => habitForm() })[d.k](), 240); },
+  capKind: (d) => { closeSheet(); setTimeout(() => ({ task: () => taskForm(), journal: () => (location.hash = '#/journal'), event: () => eventForm({ date: ymd() }), person: () => personForm(), project: () => projectForm(), goal: () => goalForm(), vision: () => visionForm(), habit: () => habitForm(), grace: () => { ui.gMonth = new Date().getMonth(); ui.gYear = new Date().getFullYear(); location.hash = '#/graces'; setTimeout(() => $('#gtext')?.focus(), 150); } })[d.k](), 240); },
   dictate: (d, el) => { const t = d.target ? $('#' + d.target) : el.closest('form, .ta-wrap')?.querySelector('input[name=q], textarea, input'); if (t) dictate(t, el); },
   recordAudio: (d, el) => recordAudio(el),
   voiceNote: () => {
@@ -818,6 +862,14 @@ function onSubmit(e) {
     const t = f.text.value.trim(); if (!t) return;
     S().journal.unshift({ id: uid(), type: ui.jType, date: ymd(), text: t, created: new Date().toISOString() });
     C.addXP(5); stopDictation(); C.commit(); toast(`${JTYPES[ui.jType].label} enregistrée`);
+  } else if (f.matches('[data-grace]')) {
+    e.preventDefault(); stopDictation();
+    const t = graceClean(f.text.value); if (!t) return;
+    const m = +f.month.value, y = ui.gYear, now = new Date();
+    const date = y === now.getFullYear() && m === now.getMonth() ? ymd() : ymd(new Date(y, m, y * 12 + m < now.getFullYear() * 12 + now.getMonth() ? new Date(y, m + 1, 0).getDate() : 1));
+    S().graces = S().graces || [];
+    S().graces.unshift({ id: uid(), date, text: t, created: now.toISOString() });
+    ui.gMonth = y === now.getFullYear() ? now.getMonth() : m; C.addXP(5); C.commit(); toast(LL('Gloire à Dieu 🙏', 'Glory to God 🙏'));
   } else if (f.matches('[data-jarvis]')) {
     e.preventDefault(); stopDictation();
     const q = f.q.value; f.q.value = ''; jarvisSend(q);

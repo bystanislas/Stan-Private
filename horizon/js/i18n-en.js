@@ -3,7 +3,7 @@
 export const EN = {
   // Navigation & coque
   'Capturer': 'Capture', "Aujourd'hui": 'Today', 'Aujourd’hui': 'Today', 'Tâches': 'Tasks', 'Agenda': 'Calendar', 'Vision board': 'Vision board',
-  'Objectifs': 'Goals', 'Projets': 'Projects', 'Journal': 'Journal', 'Personnes': 'People', 'Habitudes': 'Habits', 'Rapports': 'Reports',
+  'Objectifs': 'Goals', 'Projets': 'Projects', 'Journal': 'Journal', 'Personnes': 'People', 'Habitudes': 'Habits', 'Merveilles de Dieu': 'God’s wonders', 'Grâce': 'Thanks', 'Rapports': 'Reports',
   'Modèles': 'Templates', "Mode d'emploi": 'User guide', 'Réglages': 'Settings', 'Vision · Exécution': 'Vision · Execution',
   'Accueil': 'Home', 'Plus': 'More', 'Menu': 'Menu', 'Navigation': 'Navigation', 'Fermer': 'Close',
 

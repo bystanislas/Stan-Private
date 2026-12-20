@@ -10,6 +10,7 @@ const HELP = {
 • fait <n°>  → coche la tâche n°
 • note / victoire / erreur / échec / difficulté / doute / question / leçon / idée <texte>
 • résumé  → le bilan du jour
+• grâce <texte>  → « Seigneur, je te rends grâce pour… » (Merveilles de Dieu)
 • jarvis <question>  → ton assistant IA (ou écris simplement ta question)
 • english  → passer en anglais
 • aide`,
@@ -19,6 +20,7 @@ const HELP = {
 • done <#>  → check off task #
 • note / win / mistake / failure / difficulty / doubt / question / lesson / idea <text>
 • summary  → today's recap
+• thanks <text>  → “Lord, I thank you for…” (God’s wonders)
 • jarvis <question>  → your AI assistant (or just type your question)
 • français  → switch to French
 • help`,
@@ -111,6 +113,18 @@ async function handle(from: string, text: string) {
       s.xp = (s.xp || 0) + 5;
     });
     return waSend(from, `📝 ${JT_LABEL[type][lang === "en" ? 1 : 0]} ${T("enregistrée dans ton journal.", "saved to your journal.")}`);
+  }
+
+  // Merveilles de Dieu : « grâce … » → carnet d'action de grâce du mois
+  if (["grâce", "grace", "grâces", "graces", "merci", "gloire", "thanks", "praise"].includes(cmd) && arg) {
+    const text = arg.replace(/^\s*(seigneur|lord)[\s,]*(je te rends gr[aâ]ce|i thank you|thank you)\s*(pour|for)?\s*[:,….]*\s*/i, "").trim() || arg;
+    let n = 0;
+    await mutate(link.space_id, (s) => {
+      (s.graces ||= []).unshift({ id: uid(), date: now.date, text, created: new Date().toISOString(), via: "whatsapp" });
+      n = s.graces.filter((g: State) => g.date?.slice(0, 7) === now.date.slice(0, 7)).length;
+      s.xp = (s.xp || 0) + 5;
+    });
+    return waSend(from, T(`🙏 Gloire à Dieu ! « Seigneur, je te rends grâce pour ${text} »\n${n} merveille(s) notée(s) ce mois-ci.`, `🙏 Glory to God! “Lord, I thank you for ${text}”\n${n} wonder(s) written this month.`));
   }
 
   if (["résumé", "resume", "bilan", "rapport", "summary", "recap", "report"].includes(cmd)) {

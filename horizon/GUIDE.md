@@ -147,6 +147,16 @@ Choisis le type d'entrée, écris ou **dicte**, puis Enregistrer :
 - Envoi : **WhatsApp**, **Partager** (menu natif du téléphone), **E-mail**, **Copier**, **Automatisation** (webhook).
 - Graphique des 14 derniers jours, **Succès** débloqués, et **archives** des bilans automatiques.
 
+### Merveilles de Dieu
+
+Un carnet d'action de grâce, mois par mois : **« Seigneur, je te rends grâce pour… »**.
+- Menu **Plus → Merveilles de Dieu**, ou bouton **+** → **Grâce**.
+- Écris (ou dicte) seulement la fin de la phrase : « la santé de ma famille », « ce contrat signé ». Choisis le mois si tu rattrapes un mois passé.
+- Les 12 mois de l'année s'affichent, avec le compteur de merveilles et une jauge des mois remplis. Les flèches ‹ › changent d'année.
+- Touche une merveille pour la modifier ou la supprimer. Partage un mois ou toute l'année sur WhatsApp, ou copie-la.
+- Le 1er de chaque mois, une notification t'invite à noter ce que Dieu a fait le mois écoulé. Tes grâces apparaissent aussi dans les bilans mensuels et annuels.
+- Par WhatsApp : `grâce la guérison de maman`.
+
 ## 6. Jauges, score et niveaux
 
 | Jauge | Calcul |
@@ -210,6 +220,7 @@ Une fois la synchronisation active et ton numéro renseigné dans **Réglages �
 | `fait 2` | coche la tâche n°2 de la liste |
 | `idée …`, `victoire …`, `erreur …`, `doute …`, `leçon …`, `question …`, `gratitude …` | ajoute une entrée au journal |
 | `résumé` | renvoie le résumé du jour |
+| `grâce …` | ajoute une merveille : « Seigneur, je te rends grâce pour … » |
 | **n'importe quelle question** (ou `jarvis …`) | **Jarvis** répond et peut agir : « décale mon RDV banque à vendredi 15h », « qu'est-ce que je dois prioriser ? » |
 | `english` / `français` | change la langue du bot **et** de l'app |
 | `aide` | rappelle les commandes |

@@ -34,7 +34,7 @@ const DEFAULT = () => ({
   version: 1,
   onboarded: false,
   profile: { name: '', whatsapp: '', email: '', morningHour: 7, summaryHour: 21, remindLead: 10, webhook: '', theme: 'auto', lang: '', word: '', yearTheme: '', autoWebhook: true },
-  visions: [], goals: [], projects: [], tasks: [], events: [], journal: [], people: [], habits: [],
+  visions: [], goals: [], projects: [], tasks: [], events: [], journal: [], people: [], habits: [], graces: [],
   checkins: {}, reviews: {}, reports: [],
   xp: 0,
   meta: { lastDay: null, lastWeek: null, lastMonth: null, lastYear: null, summaryDone: null, morningDone: null, notified: {} },
@@ -255,6 +255,8 @@ export function buildReport(kind, ref = new Date()) {
   const met = S.people.filter((p) => p.metAt && inRange(p.metAt));
   if (met.length) out.push(T('🤝 Personnes rencontrées : ', '🤝 People met: ') + met.map((p) => p.name).join(', '));
   if (st.accomplished.length) { out.push('', T('*Accomplissements*', '*Accomplishments*')); st.accomplished.slice(0, 10).forEach((t) => out.push(`• ${t.title}`)); }
+  const gr = (S.graces || []).filter((g) => inRange(g.date));
+  if (gr.length) { out.push('', T(`*🙏 Seigneur, je te rends grâce pour… (${gr.length})*`, `*🙏 Lord, I thank you for… (${gr.length})*`)); gr.slice(0, kind === 'year' ? 24 : 10).forEach((g) => out.push(`• ${g.text}`)); }
   const wins = jr.filter((j) => j.type === 'victoire');
   if (wins.length) { out.push('', T('*Victoires*', '*Wins*')); wins.slice(0, 6).forEach((j) => out.push(`• ${j.text}`)); }
   const lessons = jr.filter((j) => ['lecon', 'erreur', 'echec', 'difficulte'].includes(j.type));
@@ -391,6 +393,7 @@ export function runAutomations(hooks = {}) {
     });
     notify(L('Nouveau mois, nouveau cycle', 'New month, new cycle'), L('Objectifs non atteints reportés. Fais ta revue mensuelle.', 'Unfinished goals carried over. Do your monthly review.'), './#/review?k=month', 'month');
     m.pendingReview = { ...(m.pendingReview || {}), month: monthKey(prev) };
+    notify(L('Merveilles de Dieu', 'God’s wonders'), L(`Seigneur, je te rends grâce pour… Note ce que Dieu a fait en ${fMonth(prev)}.`, `Lord, I thank you for… Write down what God did in ${fMonth(prev)}.`), './#/graces', 'graces');
     changed = true;
   }
   if (m.lastYear && m.lastYear !== year) {
