@@ -131,9 +131,13 @@ export function dailySummary(s: State, today: string) {
   return out.join("\n");
 }
 
+/* ---------- Secrets : nom suffixé _HORIZON prioritaire (projet Supabase partagé), espaces/retours ligne retirés ---------- */
+export const env = (name: string) => (Deno.env.get(name + "_HORIZON") || Deno.env.get(name) || "").trim();
+export const waReady = () => !!(env("WA_TOKEN") && env("WA_PHONE_ID"));
+
 /* ---------- WhatsApp Cloud API ---------- */
 export async function waSend(to: string, body: string) {
-  const token = Deno.env.get("WA_TOKEN"), phoneId = Deno.env.get("WA_PHONE_ID");
+  const token = env("WA_TOKEN"), phoneId = env("WA_PHONE_ID");
   if (!token || !phoneId) return false;
   const r = await fetch(`https://graph.facebook.com/v21.0/${phoneId}/messages`, {
     method: "POST",

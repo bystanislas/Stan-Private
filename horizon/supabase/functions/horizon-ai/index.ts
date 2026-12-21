@@ -1,7 +1,7 @@
 // Jarvis (moteur ANANSE / APEX IA) : conversation (mode "chat"), analyse du journal (mode "analyze")
 // et état des automatisations de l'espace (mode "status").
 // Authentification par clé de synchronisation. Quotas : 100 messages et 10 analyses par jour et par espace.
-import { admin, cors, json, spaceByKey, localNow, addDaysStr, langOf, tl, type State } from "./shared.ts";
+import { admin, cors, json, spaceByKey, localNow, addDaysStr, langOf, tl, waReady, type State } from "./shared.ts";
 import { ask, complete, engine, notConnected, quota, replyIn } from "./jarvis.ts";
 
 const SYSTEM = `Tu es Jarvis, coach exécutif senior et bienveillant mais exigeant. Tu analyses le journal de bord personnel d'un entrepreneur (victoires, erreurs, échecs, difficultés, doutes, questions, leçons, idées), ses objectifs, ses tâches et ses check-ins d'humeur/énergie.
@@ -32,7 +32,7 @@ Deno.serve(async (req) => {
     ]);
     return json({
       jarvis: engine(),
-      whatsappBot: !!(Deno.env.get("WA_TOKEN") && Deno.env.get("WA_PHONE_ID")),
+      whatsappBot: waReady(),
       whatsappLinked: (wa || []).length > 0,
       pushDevices: push || 0,
       tz: sp.tz,

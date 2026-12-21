@@ -1,6 +1,6 @@
 // Bot WhatsApp (WhatsApp Business Cloud API) : pilote Horizon par message, en français ou en anglais (profile.lang).
 // GET = vérification du webhook Meta ; POST = messages entrants.
-import { admin, localNow, parseQuick, dailySummary, mutate, waSend, uid, langOf, tl, shortDate, type State } from "./shared.ts";
+import { admin, env, localNow, parseQuick, dailySummary, mutate, waSend, uid, langOf, tl, shortDate, type State } from "./shared.ts";
 import { ask, engine, quota } from "./jarvis.ts";
 
 const HELP = {
@@ -34,7 +34,7 @@ const JT: Record<string, string> = {
 const JT_LABEL: Record<string, [string, string]> = { note: ["Note", "Note"], victoire: ["Victoire", "Win"], erreur: ["Erreur", "Mistake"], echec: ["Échec", "Failure"], difficulte: ["Difficulté", "Difficulty"], doute: ["Doute", "Doubt"], question: ["Question", "Question"], lecon: ["Leçon", "Lesson"], idee: ["Idée", "Idea"], gratitude: ["Gratitude", "Gratitude"] };
 
 async function verifySignature(req: Request, raw: string) {
-  const secret = Deno.env.get("WA_APP_SECRET");
+  const secret = env("WA_APP_SECRET");
   if (!secret) return true;
   const sig = req.headers.get("x-hub-signature-256") || "";
   const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
@@ -148,7 +148,7 @@ async function handle(from: string, text: string) {
 Deno.serve(async (req) => {
   const url = new URL(req.url);
   if (req.method === "GET") {
-    const ok = url.searchParams.get("hub.mode") === "subscribe" && url.searchParams.get("hub.verify_token") === Deno.env.get("WA_VERIFY_TOKEN");
+    const ok = url.searchParams.get("hub.mode") === "subscribe" && url.searchParams.get("hub.verify_token") === env("WA_VERIFY_TOKEN");
     return ok ? new Response(url.searchParams.get("hub.challenge")) : new Response("forbidden", { status: 403 });
   }
   const raw = await req.text();

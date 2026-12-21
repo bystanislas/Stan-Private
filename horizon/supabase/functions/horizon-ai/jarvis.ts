@@ -3,13 +3,13 @@
 // répond en conversation et agit (tâches, journal, rendez-vous) via un bloc d'actions JSON exécuté ici.
 // Partagé par horizon-ai (app) et horizon-whatsapp (bot). Copié en `jarvis.ts` par scripts/sync-shared.sh.
 import Anthropic from "npm:@anthropic-ai/sdk@1.22.0";
-import { admin, mutate, parseQuick, localNow, addDaysStr, uid, langOf, tl, type Lang, type State } from "./shared.ts";
+import { admin, env, mutate, parseQuick, localNow, addDaysStr, uid, langOf, tl, type Lang, type State } from "./shared.ts";
 
 export const MODEL = "claude-opus-5-5";
 const ANANSE_URL = Deno.env.get("ANANSE_MCP_URL") || "https://apexia.apxafrica.com/api/mcp";
 
 /** Moteur disponible : ANANSE (gratuit, APEX IA) prioritaire, sinon Claude. */
-export const engine = () => (Deno.env.get("ANANSE_TOKEN") ? "ananse" : Deno.env.get("ANTHROPIC_API_KEY") ? "claude" : null);
+export const engine = () => (env("ANANSE_TOKEN") ? "ananse" : env("ANTHROPIC_API_KEY") ? "claude" : null);
 
 /** Génère une réponse texte. `depth` : rapide (conversation) ou approfondi (analyse). */
 export async function complete(system: string, user: string, depth: "chat" | "deep" = "chat", lang: Lang = "fr"): Promise<string> {
@@ -18,7 +18,7 @@ export async function complete(system: string, user: string, depth: "chat" | "de
   if (e === "ananse") {
     const r = await fetch(ANANSE_URL, {
       method: "POST",
-      headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream", Authorization: "Bearer " + Deno.env.get("ANANSE_TOKEN") },
+      headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream", Authorization: "Bearer " + env("ANANSE_TOKEN") },
       body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "apex_chat", arguments: { prompt: `${system}\n\n---\n\n${user}`, mode: depth === "deep" ? "deep" : "balanced", lang } } }),
       signal: AbortSignal.timeout(140_000),
     });
@@ -31,7 +31,7 @@ export async function complete(system: string, user: string, depth: "chat" | "de
     return text;
   }
   if (e === "claude") {
-    const msg = await new Anthropic().beta.messages.create({
+    const msg = await new Anthropic({ apiKey: env("ANTHROPIC_API_KEY") }).beta.messages.create({
       model: MODEL, max_tokens: 16000, output_config: { effort: depth === "deep" ? "medium" : "low" },
       betas: ["server-side-fallback-2026-07-01"], fallbacks: "default",
       system, messages: [{ role: "user", content: user }],
