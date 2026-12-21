@@ -1,7 +1,7 @@
 // Bot WhatsApp (WhatsApp Business Cloud API) : pilote Horizon par message, en français ou en anglais (profile.lang).
 // GET = vérification du webhook Meta ; POST = messages entrants.
 import { admin, env, localNow, parseQuick, dailySummary, mutate, waSend, uid, langOf, tl, shortDate, type State } from "./shared.ts";
-import { ask, engine, quota } from "./jarvis.ts";
+import { ask, engine, jarvisQuota, quotaMsg } from "./jarvis.ts";
 
 const HELP = {
   fr: `*Horizon — commandes*
@@ -46,11 +46,30 @@ const todayList = (s: State, today: string) =>
   (s.tasks || []).filter((t: State) => !t.done && t.due && t.due <= today)
     .sort((a: State, b: State) => (a.due + (a.time || "99")).localeCompare(b.due + (b.time || "99")) || b.priority - a.priority);
 
+/** Liaison sécurisée : le code à 6 chiffres affiché dans l'app, envoyé depuis ce WhatsApp, prouve la possession du numéro. */
+async function tryLinkCode(from: string, text: string) {
+  const m = /^(?:lier|relier|link|code)?\s*(\d{6})$/i.exec(text.trim());
+  if (!m) return false;
+  const { data: c } = await admin.from("horizon_wa_codes").select("space_id,expires_at").eq("code", m[1]).maybeSingle();
+  if (!c || new Date(c.expires_at) < new Date()) {
+    await waSend(from, "Code invalide ou expiré. Génère un nouveau code dans l’app (Réglages → Bot WhatsApp).\nInvalid or expired code. Generate a new one in the app (Settings → WhatsApp bot).");
+    return true;
+  }
+  await admin.from("horizon_wa_codes").delete().eq("code", m[1]);
+  await admin.from("horizon_wa_links").delete().eq("space_id", c.space_id);
+  await admin.from("horizon_wa_links").upsert({ phone: from, space_id: c.space_id }, { onConflict: "phone" });
+  const s = await mutate(c.space_id, (st) => { (st.profile ||= {}).whatsapp = "+" + from; });
+  const lang = langOf(s);
+  await waSend(from, tl(lang, "✅ WhatsApp relié à ton espace Horizon.\n\n", "✅ WhatsApp linked to your Horizon space.\n\n") + HELP[lang]);
+  return true;
+}
+
 async function handle(from: string, text: string) {
+  if (await tryLinkCode(from, text)) return;
   const { data: link } = await admin.from("horizon_wa_links").select("space_id").eq("phone", from).maybeSingle();
   if (!link) {
-    return waSend(from, "Ce numéro n’est pas encore lié à Horizon.\nOuvre l’app → Réglages → Synchronisation, renseigne ce numéro WhatsApp puis Enregistrer.\n\n" +
-      "This number isn’t linked to Horizon yet.\nOpen the app → Settings → Sync, enter this WhatsApp number, then Save.");
+    return waSend(from, "Ce numéro n’est pas encore relié à Horizon.\nDans l’app : Réglages → Bot WhatsApp → « Relier mon WhatsApp », puis envoie ici le code à 6 chiffres affiché.\n\n" +
+      "This number isn’t linked to Horizon yet.\nIn the app: Settings → WhatsApp bot → “Link my WhatsApp”, then send the 6-digit code here.");
   }
   const { data: sp } = await admin.from("horizon_spaces").select("tz,state").eq("id", link.space_id).single();
   const space = { id: link.space_id as string, tz: sp!.tz as string };
@@ -135,7 +154,8 @@ async function handle(from: string, text: string) {
   // Tout le reste (ou « jarvis … ») part à Jarvis, qui peut répondre et agir.
   const question = ["jarvis", "j"].includes(cmd) ? arg : msg;
   if (!question || !engine()) return waSend(from, T("Je n’ai pas compris. 🤔\n\n", "I didn’t get that. 🤔\n\n") + HELP[lang]);
-  if (!(await quota(space.id, `jv:${now.date}:`, 100))) return waSend(from, T("Limite de 100 messages Jarvis aujourd’hui atteinte.", "Daily limit of 100 Jarvis messages reached."));
+  const qr = await jarvisQuota(space.id, now.date);
+  if (qr !== "ok") return waSend(from, quotaMsg(lang, qr));
   try {
     const r = await ask(space, question, "whatsapp");
     return waSend(from, r.text.replace(/\*\*/g, "*").replace(/^#+\s*/gm, ""));

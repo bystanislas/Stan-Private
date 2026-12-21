@@ -3,7 +3,7 @@
 // répond en conversation et agit (tâches, journal, rendez-vous) via un bloc d'actions JSON exécuté ici.
 // Partagé par horizon-ai (app) et horizon-whatsapp (bot). Copié en `jarvis.ts` par scripts/sync-shared.sh.
 import Anthropic from "npm:@anthropic-ai/sdk@1.22.0";
-import { admin, env, mutate, parseQuick, localNow, addDaysStr, uid, langOf, tl, type Lang, type State } from "./shared.ts";
+import { admin, config, env, mutate, parseQuick, localNow, addDaysStr, uid, langOf, tl, type Lang, type State } from "./shared.ts";
 
 export const MODEL = "claude-opus-5-5";
 const ANANSE_URL = Deno.env.get("ANANSE_MCP_URL") || "https://apexia.apxafrica.com/api/mcp";
@@ -142,6 +142,21 @@ export async function quota(spaceId: string, prefix: string, max: number) {
   await admin.from("horizon_push_log").insert({ space_id: spaceId, k: `${prefix}${uid()}` });
   return true;
 }
+
+/** Quota Jarvis : propriétaire 100/jour ; autres espaces `jarvis_limit_space`/jour, dans un plafond global `jarvis_limit_global`/jour. */
+export async function jarvisQuota(spaceId: string, date: string, kind: "jv" | "ai" = "jv"): Promise<"ok" | "space" | "global"> {
+  const [own, lim, glob] = await Promise.all([config("owner_space"), config("jarvis_limit_space"), config("jarvis_limit_global")]);
+  const owner = own === spaceId;
+  const per = kind === "ai" ? (owner ? 10 : 3) : owner ? 100 : +(lim || 30);
+  if (!owner) {
+    const { count } = await admin.from("horizon_push_log").select("k", { count: "exact", head: true }).like("k", `${kind}:${date}:%`);
+    if ((count || 0) >= +(glob || 300)) return "global";
+  }
+  return (await quota(spaceId, `${kind}:${date}:`, per)) ? "ok" : "space";
+}
+export const quotaMsg = (lang: Lang, r: "space" | "global") => r === "global"
+  ? tl(lang, "Jarvis a atteint sa limite quotidienne pour tous les utilisateurs. Réessaie demain.", "Jarvis has reached today’s limit for all users. Try again tomorrow.")
+  : tl(lang, "Tu as atteint ta limite quotidienne de messages Jarvis. Réessaie demain.", "You’ve reached your daily Jarvis limit. Try again tomorrow.");
 
 export interface Turn { id: string; role: "user" | "assistant"; text: string; at: string; via?: string }
 

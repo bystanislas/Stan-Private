@@ -158,6 +158,20 @@ export async function waSend(to: string, body: string) {
   return r.ok;
 }
 
+/** Numéro affiché du bot (pour le lien wa.me dans l'app). Mis en cache par instance. */
+let _bot: string | null = null;
+export async function botNumber() {
+  if (_bot !== null) return _bot;
+  const token = env("WA_TOKEN"), phoneId = env("WA_PHONE_ID");
+  if (!token || !phoneId) return "";
+  try {
+    const r = await fetch(`https://graph.facebook.com/v21.0/${phoneId}?fields=display_phone_number`, { headers: { Authorization: `Bearer ${token}` } });
+    const j = await r.json();
+    _bot = String(j.display_phone_number || "").replace(/\D/g, "");
+  } catch { _bot = ""; }
+  return _bot;
+}
+
 /** Ajoute une clé de déduplication ; renvoie true si elle n'existait pas encore. */
 export async function once(spaceId: string, k: string) {
   const { error } = await admin.from("horizon_push_log").insert({ space_id: spaceId, k });

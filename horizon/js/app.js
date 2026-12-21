@@ -444,7 +444,8 @@ function syncCard() {
     <div class="field"><label class="fl">Clé secrète de ton espace</label><div class="keybox"><code>${esc(Sync.key())}</code><button class="icon-btn" data-act="syncCopy" aria-label="Copier">${icon('copy', 16)}</button></div><small class="muted">Garde-la privée : elle donne accès à toutes tes données. Sur ton autre appareil : Réglages → « J’ai déjà une clé », ou ouvre le lien d’appairage.</small></div>
     <div class="btns"><button class="btn ghost" data-act="syncLink">${icon('copy', 18)} Copier le lien d’appairage</button><a class="btn ghost" target="_blank" rel="noopener" href="${C.waLink(LL('Lien d’appairage Horizon (privé) : ', 'Horizon pairing link (private): ') + Sync.pairLink())}">${icon('wa', 18)} M’envoyer le lien</a><button class="btn ghost danger" data-act="syncOff">Désactiver ici</button></div>
     <h3 class="gh" style="margin-top:14px">Bot WhatsApp</h3>
-    <p class="muted small" data-notr>${LL(`Numéro associé : <b>${esc(S().profile.whatsapp || 'aucun — renseigne-le dans Profil')}</b>. Écris au numéro du bot : <code>ajoute Appeler Awa demain 10h</code>, <code>tâches</code>, <code>fait 2</code>, <code>idée …</code>, <code>résumé</code> — ou pose simplement ta question : <b>Jarvis</b> répond et agit.`, `Linked number: <b>${esc(S().profile.whatsapp || 'none — add it under Profile')}</b>. Message the bot number: <code>add Call Awa tomorrow 10am</code>, <code>tasks</code>, <code>done 2</code>, <code>idea …</code>, <code>summary</code> — or just ask your question: <b>Jarvis</b> answers and acts.`)}</p></section>`;
+    <div class="btns"><button class="btn primary sm" data-act="waLinkCode">${icon('wa', 16)} ${LL('Relier mon WhatsApp', 'Link my WhatsApp')}</button></div>
+    <p class="muted small" data-notr>${LL(`Numéro associé : <b>${esc(ui.autoSt?.whatsappPhone ? '+' + ui.autoSt.whatsappPhone : 'aucun')}</b>. Écris au numéro du bot : <code>ajoute Appeler Awa demain 10h</code>, <code>tâches</code>, <code>fait 2</code>, <code>idée …</code>, <code>résumé</code> — ou pose simplement ta question : <b>Jarvis</b> répond et agit.`, `Linked number: <b>${esc(ui.autoSt?.whatsappPhone ? '+' + ui.autoSt.whatsappPhone : 'none')}</b>. Message the bot number: <code>add Call Awa tomorrow 10am</code>, <code>tasks</code>, <code>done 2</code>, <code>idea …</code>, <code>summary</code> — or just ask your question: <b>Jarvis</b> answers and acts.`)}</p></section>`;
 }
 /** Tableau de bord des automatisations : ce qui tourne, ce qui manque, comment l'activer. */
 function autoCard() {
@@ -462,7 +463,7 @@ function autoCard() {
     ${row(Sync.status.state === 'error' ? false : true, LL('Synchronisation temps réel', 'Real-time sync'), syncLabel())}
     ${row(st.pushDevices > 0, LL('Rappels même app fermée', 'Reminders when the app is closed'), st.pushDevices > 0 ? LL(`${st.pushDevices} appareil(s) abonné(s) · brief ${p.morningHour}h, résumé ${p.summaryHour}h, rappels ${p.remindLead} min avant`, `${st.pushDevices} device(s) subscribed · brief ${p.morningHour}:00, summary ${p.summaryHour}:00, reminders ${p.remindLead} min before`) : perm === 'granted' ? LL('Touchez « Tester » dans Connexions pour abonner cet appareil', 'Tap “Test” under Connections to subscribe this device') : LL('Active les notifications (Connexions) sur chaque appareil', 'Turn on notifications (Connections) on each device'))}
     ${row(!!st.jarvis, 'Jarvis', st.jarvis ? LL(`Connecté · moteur ${st.jarvis === 'ananse' ? 'APEX IA (ANANSE)' : 'Claude'}`, `Connected · ${st.jarvis === 'ananse' ? 'APEX AI (ANANSE)' : 'Claude'} engine`) : LL('Secret ANANSE_TOKEN à ajouter dans Supabase (README)', 'Add the ANANSE_TOKEN secret in Supabase (README)'))}
-    ${row(st.whatsappBot && st.whatsappLinked, LL('Bot WhatsApp & résumé du soir', 'WhatsApp bot & evening summary'), !st.whatsappBot ? LL('Côté serveur : secrets WA_* à configurer (Mode d’emploi §9)', 'Server side: WA_* secrets to configure (User guide §9)') : !st.whatsappLinked ? LL('Renseigne ton numéro dans Profil puis Enregistrer', 'Enter your number under Profile, then Save') : LL(`Actif · ${esc(p.whatsapp)}`, `Active · ${esc(p.whatsapp)}`))}
+    ${row(st.whatsappBot && st.whatsappLinked, LL('Bot WhatsApp & résumé du soir', 'WhatsApp bot & evening summary'), !st.whatsappBot ? LL('Côté serveur : secrets WA_* à configurer (Mode d’emploi §9)', 'Server side: WA_* secrets to configure (User guide §9)') : !st.whatsappLinked ? LL('Clique « Relier mon WhatsApp » (Synchronisation) et envoie le code au bot', 'Tap “Link my WhatsApp” (Sync) and send the code to the bot') : LL(`Actif · +${esc(st.whatsappPhone)}`, `Active · +${esc(st.whatsappPhone)}`))}
     ${row(p.webhook ? true : null, LL('Webhook (Make, n8n, Zapier)', 'Webhook (Make, n8n, Zapier)'), p.webhook ? LL(`Actif · ${p.autoWebhook ? 'résumé quotidien + bilans' : 'bilans uniquement'}`, `Active · ${p.autoWebhook ? 'daily summary + reviews' : 'reviews only'}`) : LL('Optionnel', 'Optional'))}
     ${row(st.tz === tzLocal, LL('Fuseau horaire', 'Time zone'), st.tz === tzLocal ? `${esc(st.tz)} · ${LL('heure serveur', 'server time')} ${esc(st.serverTime.slice(11))}` : LL(`Serveur : ${esc(st.tz)} · appareil : ${esc(tzLocal)} — touchez Synchroniser`, `Server: ${esc(st.tz)} · device: ${esc(tzLocal)} — tap Sync now`))}
     <div class="btns"><button class="btn ghost sm" data-act="autoRefresh">${icon('refresh', 16)} ${LL('Actualiser', 'Refresh')}</button></div></section>`;
@@ -1067,6 +1068,19 @@ const A = {
   tplApply: (d) => { if (applyTemplate(d.id)) { S().onboarded = true; C.addXP(10); C.commit(); closeSheet(); location.hash = '#/today'; toast('Modèle appliqué'); } },
   onbLang: (d) => { applyLang(d.v); C.commit(); onboarding(); },
   autoRefresh: () => { ui.autoSt = null; render(); },
+  waLinkCode: async () => {
+    try {
+      const [code, st] = await Promise.all([Sync.waCode(), ui.autoSt?.botNumber !== undefined ? ui.autoSt : Sync.automationStatus().catch(() => ({}))]);
+      const bot = st?.botNumber || '', msg = (LL('lier ', 'link ')) + code;
+      const href = bot ? `https://wa.me/${bot}?text=${encodeURIComponent(msg)}` : `https://wa.me/?text=${encodeURIComponent(msg)}`;
+      openSheet(LL('Relier mon WhatsApp', 'Link my WhatsApp'), `<div data-notr><p>${LL('Envoie ce code au bot Horizon <b>depuis ton propre WhatsApp</b>. Il prouve que ce numéro t’appartient (valable 15 min).', 'Send this code to the Horizon bot <b>from your own WhatsApp</b>. It proves the number is yours (valid 15 min).')}</p>
+        <p style="font-size:34px;font-weight:800;letter-spacing:6px;text-align:center;margin:14px 0">${esc(code)}</p>
+        ${bot ? `<p class="muted small" style="text-align:center">${LL('Numéro du bot', 'Bot number')} : <b>+${esc(bot)}</b></p>` : ''}
+        <div class="form-actions"><span class="sp"></span><a class="btn primary" target="_blank" rel="noopener" href="${href}">${icon('wa', 18)} ${LL('Ouvrir WhatsApp', 'Open WhatsApp')}</a></div>
+        <p class="muted small">${LL('Ensuite, reviens ici : l’état passe au vert.', 'Then come back here: the status turns green.')}</p></div>`);
+      ui.autoSt = null;
+    } catch (e) { toast(LL('Échec : ', 'Failed: ') + e.message); }
+  },
   mdJump: (d) => document.getElementById(d.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
   reset: () => { if (confirm(tr('Effacer TOUTES les données de cet appareil ?')) && confirm(tr('Vraiment ? Cette action est irréversible.'))) { C.replaceState({}); location.hash = '#/today'; setTimeout(onboarding, 200); } },
 };

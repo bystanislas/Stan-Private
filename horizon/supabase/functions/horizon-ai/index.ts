@@ -1,8 +1,8 @@
 // Jarvis (moteur ANANSE / APEX IA) : conversation (mode "chat"), analyse du journal (mode "analyze")
 // et état des automatisations de l'espace (mode "status").
-// Authentification par clé de synchronisation. Quotas : 100 messages et 10 analyses par jour et par espace.
-import { admin, cors, json, spaceByKey, localNow, addDaysStr, langOf, tl, waReady, type State } from "./shared.ts";
-import { ask, complete, engine, notConnected, quota, replyIn } from "./jarvis.ts";
+// Authentification par clé de synchronisation. Quotas par espace et plafond global : voir jarvisQuota (jarvis.ts).
+import { admin, botNumber, cors, json, spaceByKey, localNow, addDaysStr, langOf, tl, waReady, type State } from "./shared.ts";
+import { ask, complete, engine, jarvisQuota, notConnected, quotaMsg, replyIn } from "./jarvis.ts";
 
 const SYSTEM = `Tu es Jarvis, coach exécutif senior et bienveillant mais exigeant. Tu analyses le journal de bord personnel d'un entrepreneur (victoires, erreurs, échecs, difficultés, doutes, questions, leçons, idées), ses objectifs, ses tâches et ses check-ins d'humeur/énergie.
 Réponds dans la langue indiquée plus bas, en Markdown sobre (titres ##, listes), sans flatterie ni généralités. Appuie chaque constat sur des éléments précis du journal (cite brièvement). Si les données sont maigres, dis-le et donne quand même 3 actions utiles.
@@ -34,6 +34,8 @@ Deno.serve(async (req) => {
       jarvis: engine(),
       whatsappBot: waReady(),
       whatsappLinked: (wa || []).length > 0,
+      whatsappPhone: (wa || [])[0]?.phone || "",
+      botNumber: await botNumber(),
       pushDevices: push || 0,
       tz: sp.tz,
       serverTime: `${now.date} ${String(now.h).padStart(2, "0")}:${String(now.m).padStart(2, "0")}`,
@@ -45,12 +47,14 @@ Deno.serve(async (req) => {
   if (mode === "chat") {
     const q = String(message || "").trim().slice(0, 4000);
     if (!q) return json({ error: T("Message vide.", "Empty message.") }, 400);
-    if (!(await quota(sp.id, `jv:${now.date}:`, 100))) return json({ error: T("Limite de 100 messages par jour atteinte.", "Daily limit of 100 messages reached.") }, 429);
+    const qr = await jarvisQuota(sp.id, now.date);
+    if (qr !== "ok") return json({ error: quotaMsg(lang, qr) }, 429);
     try { return json(await ask(sp, q, "app", typeof id === "string" ? id.slice(0, 40) : undefined, lang)); }
     catch (e) { console.error("jarvis", String(e)); return json({ error: String((e as Error).message || e) }, 502); }
   }
 
-  if (!(await quota(sp.id, `ai:${now.date}:`, 10))) return json({ error: T("Limite de 10 analyses par jour atteinte. Réessaie demain.", "Daily limit of 10 analyses reached. Try again tomorrow.") }, 429);
+  const qa = await jarvisQuota(sp.id, now.date, "ai");
+  if (qa !== "ok") return json({ error: quotaMsg(lang, qa) }, 429);
 
   const s: State = sp.state || {};
   const from = addDaysStr(now.date, -Math.min(180, Math.max(7, +days)));
