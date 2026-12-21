@@ -34,7 +34,7 @@ const DEFAULT = () => ({
   version: 1,
   onboarded: false,
   profile: { name: '', whatsapp: '', email: '', morningHour: 7, summaryHour: 21, remindLead: 10, webhook: '', theme: 'auto', lang: '', word: '', yearTheme: '', autoWebhook: true },
-  visions: [], goals: [], projects: [], tasks: [], events: [], journal: [], people: [], habits: [], graces: [],
+  visions: [], goals: [], projects: [], tasks: [], events: [], journal: [], people: [], habits: [], graces: [], visualized: {},
   checkins: {}, reviews: {}, reports: [],
   xp: 0,
   meta: { lastDay: null, lastWeek: null, lastMonth: null, lastYear: null, summaryDone: null, morningDone: null, notified: {} },
@@ -450,10 +450,10 @@ export function seedDemo() {
   const d = (n) => ymd(addDays(new Date(), n));
   const now = new Date();
   const P = (o) => ({ id: uid(), created: now.toISOString(), ...o });
-  const v1 = P({ title: L('Liberté financière', 'Financial freedom'), area: 'finances', why: L('Choisir mes projets, sécuriser ma famille, investir en Afrique.', 'Choose my projects, secure my family, invest in Africa.') });
-  const v2 = P({ title: L('Entreprise leader en fintech', 'Leading fintech company'), area: 'carriere', why: L('Construire une marque panafricaine qui crée de l’emploi.', 'Build a pan-African brand that creates jobs.') });
-  const v3 = P({ title: L('Énergie & santé de fer', 'Rock-solid energy & health'), area: 'sante', why: L('Tenir le rythme sur 20 ans.', 'Keep the pace for 20 years.') });
-  const v4 = P({ title: L('Voyager sur 5 continents', 'Travel to 5 continents'), area: 'loisirs', why: L('Ouvrir mon esprit et mon réseau.', 'Open my mind and my network.') });
+  const v1 = P({ title: L('Liberté financière', 'Financial freedom'), area: 'finances', emoji: '💰', why: L('Choisir mes projets, sécuriser ma famille, investir en Afrique.', 'Choose my projects, secure my family, invest in Africa.'), affirmation: L('Mes revenus passifs couvrent toutes mes dépenses.', 'My passive income covers all my expenses.'), feelings: ['liberte', 'securite', 'serenite'], step: L('Calculer mes dépenses mensuelles exactes', 'Calculate my exact monthly expenses') });
+  const v2 = P({ title: L('Entreprise leader en fintech', 'Leading fintech company'), area: 'carriere', emoji: '🚀', why: L('Construire une marque panafricaine qui crée de l’emploi.', 'Build a pan-African brand that creates jobs.'), affirmation: L('Mon produit est utilisé chaque jour par des milliers de personnes.', 'My product is used every day by thousands of people.'), feelings: ['fierte', 'accomplissement', 'energie'] });
+  const v3 = P({ title: L('Énergie & santé de fer', 'Rock-solid energy & health'), area: 'sante', why: L('Tenir le rythme sur 20 ans.', 'Keep the pace for 20 years.'), affirmation: L('Je me réveille plein d’énergie et mon corps est fort.', 'I wake up full of energy and my body is strong.'), feelings: ['energie', 'confiance'], step: L('Marcher 30 minutes aujourd’hui', 'Walk 30 minutes today') });
+  const v4 = P({ title: L('Voyager sur 5 continents', 'Travel to 5 continents'), area: 'loisirs', why: L('Ouvrir mon esprit et mon réseau.', 'Open my mind and my network.'), affirmation: L('Je découvre le monde et j’en reviens inspiré.', 'I discover the world and come back inspired.'), feelings: ['liberte', 'emerveillement'] });
   const g1 = P({ title: L('Atteindre 50 M FCFA de CA', 'Reach 50M FCFA in revenue'), horizon: 'year', period: String(now.getFullYear()), area: 'finances', visionId: v1.id, target: 50000000, current: 18500000 });
   const g2 = P({ title: L('Lancer l’app wallet en bêta', 'Launch the wallet app in beta'), horizon: 'year', period: String(now.getFullYear()), area: 'carriere', visionId: v2.id, progress: 45 });
   const g3 = P({ title: L('Signer 3 nouveaux clients', 'Sign 3 new clients'), horizon: 'month', period: monthKey(now), area: 'carriere', visionId: v2.id, target: 3, current: 1 });

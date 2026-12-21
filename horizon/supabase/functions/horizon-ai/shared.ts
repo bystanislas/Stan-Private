@@ -113,6 +113,14 @@ export function parseQuick(text: string, s: State, today: string, wd: number) {
   return { title: t.replace(/\s+/g, " ").trim(), due: due || today, time: time || "", priority, projectId, recur };
 }
 
+/* ---------- Vision du jour : même choix que l'app (jours depuis l'époque % nombre de visions) ---------- */
+export function visionOfDay(s: State, date: string) {
+  const vs = (s?.visions || []) as State[];
+  if (!vs.length) return null;
+  const [y, m, d] = date.split("-").map(Number);
+  return vs[Math.floor(Date.UTC(y, m - 1, d) / 864e5) % vs.length];
+}
+
 /* ---------- Résumé du jour (texte WhatsApp), dans la langue du profil ---------- */
 export function dailySummary(s: State, today: string) {
   const lg = langOf(s), T = (fr: string, en: string) => tl(lg, fr, en);
@@ -128,6 +136,8 @@ export function dailySummary(s: State, today: string) {
   if (done.length) { out.push("", T("*Accomplissements*", "*Accomplishments*")); done.slice(0, 10).forEach((t: State) => out.push("• " + t.title)); }
   if (late.length) { out.push("", T(`*En retard (${late.length})*`, `*Overdue (${late.length})*`)); late.slice(0, 5).forEach((t: State) => out.push("• " + t.title)); }
   if (tomorrow.length) { out.push("", T("*Demain*", "*Tomorrow*")); tomorrow.slice(0, 6).forEach((t: State) => out.push(`• ${t.title}${t.time ? " " + t.time : ""}`)); }
+  const v = visionOfDay(s, addDaysStr(today, 1));
+  if (v) out.push("", T("*🌟 Ta vision de demain*", "*🌟 Your vision for tomorrow*"), `${v.emoji || "✨"} ${v.title}${v.affirmation ? `\n_« ${v.affirmation} »_` : ""}${v.step ? `\n→ ${v.step}` : ""}`);
   return out.join("\n");
 }
 

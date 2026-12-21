@@ -84,10 +84,17 @@ A time without a date = today. No date at all, from Today = today; from Tasks = 
 Your dashboard: gauges, score, check-in, habits, top 3 priorities, today's and overdue tasks, appointments, contact follow-ups, daily summary, and one vision from your board to keep you on course.
 
 ### Vision board
-- **+ Vision**: a photo (gallery or link), a title, a life area and, above all, **why** it matters.
-- Without a photo, the card takes the color of its area.
-- Link goals to a vision: its progress bar is calculated automatically.
-- Filter by area with the chips at the top.
+A vision is built in **3 steps** (the form follows this order):
+1. **Imagine**: pick an area, a symbol (emoji) and a present-tense title. No idea? **💡 Inspire me** suggests ready-made visions (title, affirmation, feelings, wishes, small step). For the picture: **🔎 Image bank** (free-licence photos, credit kept), **📷 My photo** or **🔗 Link**.
+2. **Feel**: an **affirmation** to repeat (“I…”), the **feelings** you will have (joy, peace, pride, freedom…), your **wishes** and your **why**.
+3. **Act**: the concrete **next small step** and a target date. Tick “Add to my tasks” so it lands in your plan.
+
+Every day:
+- **Vision of the day**: a different vision each day, at the top of Today, in the menu, in the sidebar, in the morning notification, in the evening WhatsApp summary (“your vision for tomorrow”), and known to Jarvis.
+- **▶ Visualize**: full-screen slideshow (read aloud, auto-play). End with “I visualized — I commit”: +5 XP and a **streak** of consecutive days.
+- **Wallpaper**: creates a vertical image (one vision or the whole board) to use as your phone wallpaper. On iPhone, set it manually from Photos.
+- **Start with an area**: empty areas are suggested at the bottom of the board, prefilled with an idea.
+- Link goals to a vision: its progress bar is calculated automatically. Filter by area with the chips at the top.
 
 ### Goals
 - Three horizons: **Year**, **Month**, **Week**. Move between periods with the arrows.

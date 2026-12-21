@@ -83,6 +83,7 @@ export function context(s: State, tz: string) {
   const journal = ((s.journal || []) as State[]).filter((j) => j.date >= ago14 && !["resume", "ia"].includes(j.type)).slice(0, 40);
   const ck = Object.entries(s.checkins || {}).filter(([k]) => k >= addDaysStr(d, -7)).map(([k, c]) => `${k}: humeur ${(c as State).mood ?? "-"}/5, énergie ${(c as State).energy ?? "-"}/5`);
   const P = s.profile || {};
+  const visions = ((s.visions || []) as State[]).slice(0, 12).map((v) => `- ${v.emoji || ""} ${v.title} [${v.area}]${v.affirmation ? ` « ${String(v.affirmation).slice(0, 160)} »` : ""}${v.step ? ` → prochain pas : ${v.step}` : ""}${v.due ? ` (cible ${v.due})` : ""}`);
   return `<contexte>
 Utilisateur : ${P.name || "—"} · Mot de l'année : ${P.word || "—"} · Intention : ${P.yearTheme || "—"}
 Maintenant : ${DAYS[now.wd]} ${d} ${String(now.h).padStart(2, "0")}:${String(now.m).padStart(2, "0")} (${tz})
@@ -91,6 +92,7 @@ Aujourd'hui (${today.length}) :\n${today.map(fmtT).join("\n") || "aucune"}
 Terminées aujourd'hui : ${doneToday.map((t) => t.title).join(" ; ") || "aucune"}
 7 prochains jours :\n${soon.slice(0, 20).map(fmtT).join("\n") || "rien"}
 Rendez-vous 7 jours :\n${ev.map((e) => `- ${e.date}${e.time ? " " + e.time : ""} ${e.title}${e.location ? " @ " + e.location : ""}`).join("\n") || "aucun"}
+Vision board :\n${visions.join("\n") || "vide"}
 Objectifs en cours :\n${goals.map((g) => `- (${g.horizon} ${g.period}) ${g.title}${g.target ? ` ${g.current ?? 0}/${g.target}` : ` ${g.progress || 0}%`}`).join("\n") || "aucun"}
 Projets :\n${projects.map((p) => `- ${p.title} [${p.status}]${p.due ? " échéance " + p.due : ""}`).join("\n") || "aucun"}
 Relances personnes :\n${people.map((p) => `- ${p.name}${p.company ? " (" + p.company + ")" : ""} le ${p.nextFollow}`).join("\n") || "aucune"}

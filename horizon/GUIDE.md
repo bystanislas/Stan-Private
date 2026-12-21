@@ -85,10 +85,17 @@ Une heure sans date = aujourd'hui. Sans date du tout, depuis l'accueil = aujourd
 Ton tableau de bord : jauges, score, check-in, habitudes, 3 essentiels, tâches du jour et en retard, rendez-vous, relances de contacts, résumé du jour, et une vision tirée de ton board pour garder le cap.
 
 ### Vision board
-- **+ Vision** : une photo (galerie ou lien), un titre, un domaine de vie, et surtout **pourquoi** c'est important.
-- Sans photo, la carte prend la couleur de son domaine.
-- Lie des objectifs à une vision : sa barre de progression se calcule automatiquement.
-- Filtre par domaine avec les pastilles en haut.
+Une vision se construit en **3 étapes** (le formulaire suit cet ordre) :
+1. **Imagine** : choisis un domaine, un symbole (emoji) et un titre au présent. Pas d'idée ? **💡 Inspire-moi** propose des visions toutes prêtes (titre, affirmation, émotions, envies, petit pas). Pour l'image : **🔎 Banque d'images** (photos libres de droits, crédit conservé), **📷 Ma photo** ou **🔗 Lien**.
+2. **Ressens** : une **affirmation** à te répéter (« Je… »), les **émotions** que tu ressentiras (joie, paix, fierté, liberté…), tes **envies / souhaits** et ton **pourquoi**.
+3. **Agis** : le **prochain petit pas** concret et une date cible. Coche « Ajouter à mes tâches » pour qu'il arrive dans ton planning.
+
+Au quotidien :
+- **Vision du jour** : une vision différente chaque jour, en haut de l'accueil, dans le menu, dans la barre latérale, dans la notification du matin, dans le résumé WhatsApp du soir (« ta vision de demain ») et connue de Jarvis.
+- **▶ Visualiser** : diaporama plein écran (lecture vocale, défilement auto). Termine par « J'ai visualisé — je m'engage » : +5 XP et une **série** de jours consécutifs.
+- **Fond d'écran** : génère une image verticale (une vision ou tout le board) à mettre en fond d'écran du téléphone. Sur iPhone, l'appliquer manuellement depuis Photos.
+- **Commence par un domaine** : les domaines encore vides sont proposés en bas du board, pré-remplis d'une idée.
+- Lie des objectifs à une vision : sa barre de progression se calcule automatiquement. Filtre par domaine avec les pastilles en haut.
 
 ### Objectifs
 - Trois horizons : **Année**, **Mois**, **Semaine**. Navigue entre les périodes avec les flèches.

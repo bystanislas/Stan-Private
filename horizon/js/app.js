@@ -6,6 +6,7 @@ import { icon } from './icons.js';
 import { blobGet, blobSet, blobDel, blobKeys } from './db.js';
 import * as C from './core.js';
 import { L as LL, tr, translateDom, setLang, getLang, detectLang, locale } from './i18n.js';
+import * as VK from './vision-kit.js';
 const { AREAS, JTYPES } = C;
 
 const ui = { taskTab: 'today', goalH: 'month', goalRef: new Date(), projTab: 'doing', agRef: new Date(), agSel: ymd(), jFilter: 'all', jType: 'note', vArea: 'all', rKind: 'day', rRef: new Date(), pq: '', gYear: new Date().getFullYear(), gMonth: new Date().getMonth() };
@@ -48,7 +49,8 @@ function shell() {
 function sideLevel() {
   const L = C.levelInfo();
   const el = $('#sideLevel');
-  if (el) el.innerHTML = `<div class="lvl"><div class="lvl-top"><span>Niveau ${L.level} · ${L.title}</span><b>${nf(L.xp)} XP</b></div><div class="bar gold"><i style="width:${L.progress}%"></i></div></div>`;
+  const v = VK.visionOfDay(S().visions, ymd());
+  if (el) el.innerHTML = `${v ? `<a class="side-vision" href="#/vision" data-act="openVision" data-id="${v.id}" data-notr><small>${esc(vEmoji(v))} ${LL('Vision du jour', 'Vision of the day')}</small><b>${esc(v.title)}</b>${v.affirmation ? `<i>« ${esc(v.affirmation)} »</i>` : ''}</a>` : ''}<div class="lvl"><div class="lvl-top"><span>Niveau ${L.level} · ${L.title}</span><b>${nf(L.xp)} XP</b></div><div class="bar gold"><i style="width:${L.progress}%"></i></div></div>`;
   translateDom(el);
 }
 
@@ -81,10 +83,30 @@ function journalItem(j) {
   const T = JTYPES[j.type] || JTYPES.note;
   return `<article class="jitem" data-act="editJournal" data-id="${j.id}"><div class="jicon" style="color:${T.color};background:color-mix(in srgb, ${T.color} 12%, transparent)">${icon(T.icon, 16)}</div><div class="item-main"><div class="meta"><b style="color:${T.color}">${T.label}</b><span>${relDay(j.date)}</span></div>${j.type === 'resume' ? `<pre class="report mini">${esc(j.text)}</pre>` : j.type === 'ia' ? `<div class="md mini">${md(j.text)}</div>` : `<p>${esc(j.text).replace(/\n/g, '<br>')}</p>`}${j.audioId ? `<audio controls preload="none" data-audio="${j.audioId}" data-stop></audio>` : ''}</div></article>`;
 }
+const vEmoji = (v) => v.emoji || VK.kit(v.area).e;
+const vImg = (v) => (v.imgId ? `<img data-blob="${v.imgId}" alt="">` : v.imgUrl ? `<img src="${esc(v.imgUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : '');
+const vFeels = (v) => (v.feelings || []).map(VK.feeling).filter(Boolean);
 function visionCard(v) {
-  const a = C.area(v.area), pr = C.visionProgress(v);
-  const img = v.imgId ? `<img data-blob="${v.imgId}" alt="">` : v.imgUrl ? `<img src="${esc(v.imgUrl)}" alt="" loading="lazy">` : '';
-  return `<figure class="vcard ${img ? 'has-img' : ''}" data-act="editVision" data-id="${v.id}" style="--c:${a.color}">${img}<figcaption><span class="vtag">${a.label}</span><h3>${esc(v.title)}</h3>${v.why ? `<p>${esc(v.why)}</p>` : ''}${pr != null ? `<div class="vprog">${bar(pr, 'light')}<small>${pr} %</small></div>` : ''}</figcaption></figure>`;
+  const a = C.area(v.area), pr = C.visionProgress(v), img = vImg(v), fs = vFeels(v);
+  return `<figure class="vcard ${img ? 'has-img' : ''}" data-act="openVision" data-id="${v.id}" style="--c:${a.color}" data-notr>${img}<figcaption>${img ? '' : `<span class="vemoji">${esc(vEmoji(v))}</span>`}
+    <div class="vtop"><span class="vtag">${img ? esc(vEmoji(v)) + ' ' : ''}${a.label}</span>${v.due ? `<span class="vtag">${countdown(v.due)}</span>` : ''}</div>
+    <h3>${esc(v.title)}</h3>
+    ${v.affirmation ? `<p class="vaff">« ${esc(v.affirmation)} »</p>` : v.why ? `<p>${esc(v.why)}</p>` : ''}
+    ${fs.length ? `<div class="vfeel">${fs.map((f) => `<span>${f.e} ${VK.feelingLabel(f)}</span>`).join('')}</div>` : ''}
+    ${v.step ? `<p class="vstep">${icon('right', 14)} ${esc(v.step)}</p>` : ''}
+    ${pr != null ? `<div class="vprog">${bar(pr, 'light')}<small>${pr} %</small></div>` : ''}
+  </figcaption></figure>`;
+}
+/** Vision du jour : bandeau compact (Aujourd'hui, menu). */
+function visionToday(compact = false) {
+  const v = VK.visionOfDay(S().visions, ymd());
+  if (!v) return compact ? '' : `<section class="card vday empty-v" data-notr><div class="vday-b"><small>${LL('Vision du jour', 'Vision of the day')}</small><b>${LL('Crée ta première vision', 'Create your first vision')}</b><p class="muted small">${LL('Une image, une phrase au présent, une émotion : tu la reverras ici chaque jour.', 'An image, a present-tense sentence, a feeling: you will see it here every day.')}</p></div><button class="btn primary sm" data-act="newVision">${icon('plus', 16)} ${LL('Vision', 'Vision')}</button></section>`;
+  const a = C.area(v.area), img = vImg(v), fs = vFeels(v);
+  return `<section class="card vday ${compact ? 'compact' : ''}" style="--c:${a.color}" data-notr>
+    <div class="vday-img" data-act="openVision" data-id="${v.id}">${img || `<span>${esc(vEmoji(v))}</span>`}</div>
+    <div class="vday-b" data-act="openVision" data-id="${v.id}"><small>${esc(vEmoji(v))} ${LL('Vision du jour', 'Vision of the day')} · ${a.label}</small><b>${esc(v.title)}</b>${v.affirmation ? `<p class="vaff">« ${esc(v.affirmation)} »</p>` : ''}${fs.length ? `<div class="vfeel sm">${fs.map((f) => `<span>${f.e} ${VK.feelingLabel(f)}</span>`).join('')}</div>` : ''}${v.step && !compact ? `<p class="vstep">${icon('right', 14)} ${esc(v.step)}</p>` : ''}</div>
+    ${compact ? '' : `<div class="vday-a"><button class="btn primary sm" data-act="visualize" data-id="${v.id}">${icon('sparkles', 16)} ${LL('Visualiser', 'Visualize')}</button>${v.step ? `<button class="btn ghost sm" data-act="visionStepTask" data-id="${v.id}">${icon('check', 16)} ${LL('Faire le pas', 'Take the step')}</button>` : ''}</div>`}
+  </section>`;
 }
 function goalItem(g) {
   const p = C.goalProgress(g), linked = S().tasks.some((t) => t.goalId === g.id);
@@ -111,11 +133,11 @@ VIEWS.today = () => {
   const fol = s.people.filter((p) => p.nextFollow && p.nextFollow <= today);
   const ck = s.checkins[today] || {};
   const pend = s.meta.pendingReview || {};
-  const vis = s.visions.length ? s.visions[new Date().getDate() % s.visions.length] : null;
   const doneToday = todays.filter((t) => t.done).length;
   return `
   ${head(`${hi}${s.profile.name ? ', ' + esc(s.profile.name) : ''}`, cap(fLong(new Date())), `<button class="btn ghost" data-act="voiceNote">${icon('mic')}<span class="hide-sm">Note vocale</span></button>`)}
   ${s.profile.word ? `<div class="word">${icon('sparkles', 16)} Mot de l’année : <b>${esc(s.profile.word)}</b>${s.profile.yearTheme ? ` — ${esc(s.profile.yearTheme)}` : ''}</div>` : ''}
+  ${visionToday()}
   ${pend.week || pend.month ? `<div class="banner">${icon('flag')}<div><b>Revue ${pend.month ? 'mensuelle' : 'hebdomadaire'} en attente</b><p>3 minutes pour capitaliser sur tes victoires et tes leçons.</p></div><a class="btn primary sm" href="#/review?k=${pend.month ? 'month' : 'week'}">Commencer</a></div>` : ''}
   <section class="card gauges">
     <div class="rings">
@@ -152,8 +174,7 @@ VIEWS.today = () => {
     <div class="card-h"><h2>Résumé du jour</h2><span class="muted small">Auto à ${s.profile.summaryHour}h</span></div>
     <p class="muted small">Généré automatiquement chaque soir. Envoie-le sur WhatsApp, par e-mail ou à ton automatisation.</p>
     <div class="btns"><button class="btn primary" data-act="sendReport" data-k="day" data-to="wa">${icon('wa', 18)} WhatsApp</button><button class="btn ghost" data-act="go" data-href="#/reports?k=day">${icon('chart', 18)} Voir</button></div>
-  </section>
-  ${vis ? `<section class="vision-strip">${visionCard(vis)}</section>` : ''}`;
+  </section>`;
 };
 
 function quickAdd(id = 'qa') {
@@ -183,12 +204,31 @@ VIEWS.tasks = () => {
 };
 
 VIEWS.vision = () => {
-  const s = S();
+  const s = S(), today = ymd();
   const vs = s.visions.filter((v) => ui.vArea === 'all' || v.area === ui.vArea);
-  return `${head('Vision board', s.profile.yearTheme ? esc(s.profile.yearTheme) : 'Ce que tu construis — visualisé chaque jour.', `<button class="btn primary" data-act="newVision">${icon('plus', 18)}<span class="hide-sm">Vision</span></button>`)}
-  <div class="chips scroll"><button class="chip ${ui.vArea === 'all' ? 'on' : ''}" data-act="seg" data-k="vArea" data-v="all">Toutes</button>${AREAS.map((a) => `<button class="chip ${ui.vArea === a.id ? 'on' : ''}" data-act="seg" data-k="vArea" data-v="${a.id}">${areaDot(a.id)}${a.label}</button>`).join('')}</div>
-  ${vs.length ? `<div class="masonry">${vs.map(visionCard).join('')}</div>` : empty('image', 'Ton board est vide', 'Ajoute une image et une intention pour chaque domaine de ta vie.', `<button class="btn primary" data-act="newVision">${icon('plus', 18)} Ajouter une vision</button>`)}`;
+  const missing = AREAS.filter((a) => !s.visions.some((v) => v.area === a.id));
+  const streak = visualStreak(), doneToday = !!(s.visualized || {})[today];
+  const steps = [
+    ['1', LL('Imagine', 'Imagine'), LL('Une image forte + un titre clair : ce que tu veux vivre.', 'A strong image + a clear title: what you want to live.')],
+    ['2', LL('Ressens', 'Feel'), LL('Une phrase au présent (« Je… ») et les émotions que tu ressentiras.', 'A present-tense sentence (“I…”) and the feelings you will have.')],
+    ['3', LL('Agis', 'Act'), LL('Un petit pas concret, une date cible, des objectifs liés.', 'One small concrete step, a target date, linked goals.')],
+  ];
+  return `<div data-notr>${head(LL('Vision board', 'Vision board'), s.profile.yearTheme ? esc(s.profile.yearTheme) : LL('Ce que tu construis — vu, ressenti et appliqué chaque jour.', 'What you are building — seen, felt and acted on every day.'), `${s.visions.length ? `<button class="btn ghost" data-act="visualize">${icon('sparkles', 18)}<span class="hide-sm">${LL('Visualiser', 'Visualize')}</span></button>` : ''}<button class="btn primary" data-act="newVision">${icon('plus', 18)}<span class="hide-sm">${LL('Vision', 'Vision')}</span></button>`)}
+  <details class="card vhow" ${s.visions.length < 3 ? 'open' : ''}><summary><b>${icon('help', 16)} ${LL('Comment ça marche ?', 'How does it work?')}</b><span class="muted small">${LL('3 étapes · 2 minutes par jour', '3 steps · 2 minutes a day')}</span></summary>
+    <div class="vsteps">${steps.map(([n, t, d]) => `<div><i>${n}</i><b>${t}</b><p>${d}</p></div>`).join('')}</div>
+    <p class="muted small">${LL('Chaque jour, une « vision du jour » s’affiche sur l’accueil, dans la notification du matin et sur WhatsApp. Visualise 2 minutes, puis fais le petit pas.', 'Every day a “vision of the day” shows on Home, in the morning notification and on WhatsApp. Visualize for 2 minutes, then take the small step.')}</p></details>
+  ${s.visions.length ? `<section class="card vritual"><div><b>${doneToday ? '✅ ' + LL('Visualisé aujourd’hui', 'Visualized today') : '🌅 ' + LL('Rituel du jour : 2 minutes', 'Daily ritual: 2 minutes')}</b><p class="muted small">${streak ? LL(`${streak} jour(s) de suite`, `${streak} day(s) in a row`) + ' 🔥' : LL('Visualise tes visions pour les ancrer.', 'Visualize your visions to anchor them.')}</p></div><div class="btns"><button class="btn primary sm" data-act="visualize">${icon('sparkles', 16)} ${LL('Visualiser', 'Visualize')}</button><button class="btn ghost sm" data-act="wallpaper">${icon('download', 16)} ${LL('Fond d’écran', 'Wallpaper')}</button></div></section>` : ''}
+  ${s.visions.length ? `<div class="chips scroll"><button class="chip ${ui.vArea === 'all' ? 'on' : ''}" data-act="seg" data-k="vArea" data-v="all">${LL('Toutes', 'All')} · ${s.visions.length}</button>${AREAS.map((a) => { const n = s.visions.filter((v) => v.area === a.id).length; return n ? `<button class="chip ${ui.vArea === a.id ? 'on' : ''}" data-act="seg" data-k="vArea" data-v="${a.id}">${VK.kit(a.id).e} ${a.label} · ${n}</button>` : ''; }).join('')}</div>` : ''}
+  ${vs.length ? `<div class="masonry">${vs.map(visionCard).join('')}</div>` : ''}
+  ${missing.length ? `<section class="vstart"><h2>${s.visions.length ? LL('Complète ton board', 'Complete your board') : LL('Commence par un domaine de ta vie', 'Start with an area of your life')}</h2><p class="muted small">${LL('Une idée, une image et une affirmation te sont proposées : tu ajustes et tu enregistres.', 'An idea, an image and an affirmation are suggested: adjust and save.')}</p><div class="vstart-g">${missing.map((a) => `<button class="vst" style="--c:${a.color}" data-act="visionStart" data-area="${a.id}"><span>${VK.kit(a.id).e}</span><b>${a.label}</b><small>${esc(VK.tx(VK.kit(a.id).ideas[0].t))}</small></button>`).join('')}</div></section>` : ''}</div>`;
 };
+function visualStreak() {
+  const m = S().visualized || {};
+  let d = new Date(), n = 0;
+  if (!m[ymd(d)]) d = addDays(d, -1);
+  while (m[ymd(d)]) { n++; d = addDays(d, -1); }
+  return n;
+}
 
 VIEWS.goals = () => {
   const h = ui.goalH, key = C.periodKey(h, ui.goalRef);
@@ -584,21 +624,218 @@ function eventForm(e = {}) {
     onDelete: e.id ? () => C.remove('events', e.id) : null,
   });
 }
-function visionForm(v = {}) {
-  openForm({
-    title: v.id ? 'Vision' : 'Nouvelle vision', values: { area: AREAS[0].id, ...v },
-    fields: [{ name: 'img', label: 'Image', type: 'image' }, { name: 'imgUrl', label: 'ou lien d’image (https://…)', type: 'url' }, { name: 'title', label: 'Vision', required: true, ph: 'Ex : Maison familiale à Abidjan' }, { name: 'area', label: 'Domaine de vie', type: 'select', options: areaOpts() }, { name: 'why', label: 'Pourquoi c’est important', type: 'textarea', rows: 2 }],
-    extra: v.id ? `<div class="btns"><button type="button" class="btn ghost sm" data-act="newGoal" data-vision="${v.id}">${icon('target', 16)} Lier un objectif</button></div>` : '',
-    onSubmit: async (d) => {
-      const file = d.img; delete d.img;
-      const obj = C.upsert('visions', { ...v, ...d });
-      if (file) { const id = 'img_' + obj.id; await blobSet(id, await resizeImage(file)); urlCache.delete(id); C.upsert('visions', { id: obj.id, imgId: id }); }
-      if (!d.imgUrl && !file && v.imgUrl) C.upsert('visions', { id: obj.id, imgUrl: '' });
-      toast('Vision enregistrée');
-    },
-    onDelete: v.id ? () => { if (v.imgId) blobDel(v.imgId); C.remove('visions', v.id); } : null,
-  });
+/* ================= Vision board : formulaire, fiche, visualisation, fond d'écran ================= */
+let vImgs = [], vIdea = 0;
+function visionForm(v = {}, preset = null) {
+  const isNew = !v.id;
+  const val = { area: preset?.area || v.area || AREAS[0].id, ...v };
+  if (isNew && preset?.idea) Object.assign(val, preset.idea);
+  const K = () => VK.kit($('#vf_area')?.value || val.area);
+  const feel = val.feelings || [];
+  const imgPrev = v.imgId ? `data-blob="${v.imgId}"` : val.imgUrl ? `src="${esc(val.imgUrl)}"` : 'hidden';
+  const body = `<form class="form vform" id="visionForm" data-notr>
+    <div class="vf-sec"><h4><i>1</i> ${LL('Imagine', 'Imagine')} <small>${LL('ce que tu veux vivre', 'what you want to live')}</small></h4>
+      <div class="row2"><div class="field"><label class="fl" for="vf_area">${LL('Domaine de vie', 'Area of life')}</label><select id="vf_area" name="area">${AREAS.map((a) => `<option value="${a.id}" ${a.id === val.area ? 'selected' : ''}>${VK.kit(a.id).e} ${esc(a.label)}</option>`).join('')}</select></div>
+      <div class="field vf-emo"><label class="fl" for="vf_emoji">${LL('Symbole', 'Symbol')}</label><input id="vf_emoji" name="emoji" maxlength="4" value="${esc(val.emoji || '')}" placeholder="${esc(VK.kit(val.area).e)}"></div></div>
+      <div class="field"><label class="fl" for="vf_title">${LL('Ma vision (titre court, facile à retenir)', 'My vision (short, easy to remember)')}</label><input id="vf_title" name="title" required value="${esc(val.title || '')}" placeholder="${esc(LL('Ex : La maison familiale de nos rêves', 'E.g. Our dream family home'))}"></div>
+      <div class="vf-ideas"><button type="button" class="btn ghost sm" id="vf_inspire">💡 ${LL('Inspire-moi', 'Inspire me')}</button><div class="chips wrap" id="vf_ideaChips"></div></div>
+      <div class="field"><label class="fl">${LL('Image', 'Image')}</label>
+        <div class="vf-imgbox"><img class="preview" id="vf_prev" ${imgPrev} alt="" referrerpolicy="no-referrer"><small class="muted" id="vf_credit">${esc(val.imgCredit || '')}</small></div>
+        <div class="seg sm vf-tabs"><button type="button" class="on" data-t="bank">🔎 ${LL('Banque d’images', 'Image bank')}</button><button type="button" data-t="file">📷 ${LL('Ma photo', 'My photo')}</button><button type="button" data-t="url">🔗 ${LL('Lien', 'Link')}</button>${val.imgUrl || v.imgId ? `<button type="button" data-t="none">✕ ${LL('Aucune', 'None')}</button>` : ''}</div>
+        <div class="vf-tab" data-p="bank"><div class="quick"><input id="vf_q" autocomplete="off" enterkeyhint="search" placeholder="${esc(LL('Cherche en anglais : beach house, office…', 'Search: beach house, office…'))}"><button type="button" class="icon-btn solid" id="vf_search" aria-label="${LL('Chercher', 'Search')}">${icon('search', 18)}</button></div><div class="chips wrap" id="vf_qChips"></div><div class="vf-grid" id="vf_results"></div><p class="muted small">${LL('Images libres de droits (Openverse, Wikimedia Commons). Le crédit de l’auteur est conservé.', 'Free-licence images (Openverse, Wikimedia Commons). The author credit is kept.')}</p></div>
+        <div class="vf-tab" data-p="file" hidden><label class="drop">${icon('image', 22)}<span>${LL('Choisir une photo', 'Choose a photo')}</span><input type="file" name="img" accept="image/*" hidden id="vf_file"></label></div>
+        <div class="vf-tab" data-p="url" hidden><input type="url" id="vf_url" placeholder="https://…" value="${esc(val.imgUrl || '')}"></div>
+        <input type="hidden" name="imgUrl" id="vf_imgUrl" value="${esc(val.imgUrl || '')}"><input type="hidden" name="imgCredit" id="vf_imgCredit" value="${esc(val.imgCredit || '')}"><input type="hidden" id="vf_noimg" value="">
+      </div>
+    </div>
+    <div class="vf-sec"><h4><i>2</i> ${LL('Ressens', 'Feel')} <small>${LL('comme si c’était déjà vrai', 'as if it were already true')}</small></h4>
+      ${fieldHtml({ name: 'affirmation', label: LL('Mon affirmation (au présent, avec « Je »)', 'My affirmation (present tense, with “I”)'), type: 'textarea', rows: 2, ph: LL('Je vis dans une maison lumineuse, pleine de rires.', 'I live in a bright home full of laughter.') }, val)}
+      <div class="field"><label class="fl">${LL('Ce que je ressentirai', 'What I will feel')}</label><div class="chips wrap vf-feel">${VK.FEELINGS.map((f) => `<label class="chip"><input type="checkbox" name="feelings" value="${f.id}" ${feel.includes(f.id) ? 'checked' : ''} hidden><span>${f.e} ${VK.feelingLabel(f)}</span></label>`).join('')}</div></div>
+      ${fieldHtml({ name: 'wishes', label: LL('Mes envies et souhaits (ce que je verrai, vivrai, aurai)', 'My desires and wishes (what I will see, live, have)'), type: 'textarea', rows: 2 }, val)}
+      ${fieldHtml({ name: 'why', label: LL('Pourquoi c’est important pour moi', 'Why it matters to me'), type: 'textarea', rows: 2 }, val)}
+    </div>
+    <div class="vf-sec"><h4><i>3</i> ${LL('Agis', 'Act')} <small>${LL('pour l’appliquer', 'to make it happen')}</small></h4>
+      <div class="row2"><div class="field"><label class="fl" for="vf_step">${LL('Mon prochain petit pas', 'My next small step')}</label><input id="vf_step" name="step" value="${esc(val.step || '')}" placeholder="${esc(LL('Ex : Visiter un terrain ce mois-ci', 'E.g. Visit a plot this month'))}"></div>
+      <div class="field"><label class="fl" for="vf_due">${LL('Date cible', 'Target date')}</label><input id="vf_due" type="date" name="due" value="${esc(val.due || '')}"></div></div>
+      <label class="switch"><input type="checkbox" name="mkTask" ${isNew ? 'checked' : ''}><span></span> ${LL('Ajouter ce petit pas à mes tâches (aujourd’hui)', 'Add this small step to my tasks (today)')}</label>
+      ${v.id ? `<div class="btns"><button type="button" class="btn ghost sm" data-act="newGoal" data-vision="${v.id}">${icon('target', 16)} ${LL('Lier un objectif', 'Link a goal')}</button></div>` : ''}
+    </div>
+    <div class="form-actions">${v.id ? `<button type="button" class="btn ghost danger" id="vf_del">${icon('trash', 18)}</button>` : ''}<span class="sp"></span><button type="button" class="btn ghost" data-act="closeSheet">${LL('Annuler', 'Cancel')}</button><button class="btn primary">${LL('Enregistrer', 'Save')}</button></div>
+  </form>`;
+  openSheet(isNew ? LL('Nouvelle vision', 'New vision') : LL('Vision', 'Vision'), body, { wide: true });
+  const f = $('#visionForm'), prev = $('#vf_prev');
+  const setImg = (url, credit = '') => { $('#vf_imgUrl').value = url; $('#vf_imgCredit').value = credit; $('#vf_credit').textContent = credit; $('#vf_noimg').value = url ? '' : '1'; if (url) { prev.src = url; prev.hidden = false; } else { prev.removeAttribute('src'); prev.hidden = true; } };
+  const ideaChips = () => { $('#vf_ideaChips').innerHTML = K().ideas.map((x, i) => `<button type="button" class="chip" data-i="${i}">${esc(VK.tx(x.t))}</button>`).join(''); };
+  const qChips = () => { $('#vf_qChips').innerHTML = K().q.map((q) => `<button type="button" class="chip" data-q="${esc(q)}">${esc(q)}</button>`).join(''); };
+  const search = async (q) => {
+    q = (q ?? $('#vf_q').value).trim() || K().q[0]; $('#vf_q').value = q;
+    const box = $('#vf_results'); box.innerHTML = `<p class="muted small">${LL('Recherche…', 'Searching…')}</p>`;
+    vImgs = await VK.searchImages(q);
+    if (!$('#vf_results')) return;
+    box.innerHTML = vImgs.length ? vImgs.map((x, i) => `<button type="button" data-i="${i}" title="${esc(x.credit)}"><img src="${esc(x.thumb)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.remove()"></button>`).join('') : `<p class="muted small">${LL('Aucune image trouvée (ou banque momentanément indisponible). Essaie un autre mot en anglais, ou ajoute ta photo.', 'No image found (or the bank is temporarily unavailable). Try another word, or add your own photo.')}</p>`;
+  };
+  const applyIdea = (x) => {
+    $('#vf_title').value = VK.tx(x.t); f.elements.affirmation.value = VK.tx(x.a); f.elements.wishes.value = VK.tx(x.w); $('#vf_step').value = VK.tx(x.s);
+    $$('[name="feelings"]', f).forEach((c) => { c.checked = x.f.includes(c.value); });
+  };
+  ideaChips(); qChips();
+  $('#vf_area').onchange = () => { ideaChips(); qChips(); $('#vf_emoji').placeholder = K().e; vIdea = 0; if (!$('#vf_imgUrl').value) search(K().q[0]); };
+  $('#vf_inspire').onclick = () => { const ids = K().ideas, cur = ids.findIndex((x) => VK.tx(x.t) === $('#vf_title').value.trim()); vIdea = cur >= 0 ? cur + 1 : vIdea; applyIdea(ids[vIdea++ % ids.length]); };
+  $('#vf_ideaChips').onclick = (e) => { const b = e.target.closest('[data-i]'); if (b) applyIdea(K().ideas[+b.dataset.i]); };
+  $('#vf_qChips').onclick = (e) => { const b = e.target.closest('[data-q]'); if (b) search(b.dataset.q); };
+  $('#vf_search').onclick = () => search();
+  $('#vf_q').onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); search(); } };
+  $('#vf_results').onclick = (e) => { const b = e.target.closest('[data-i]'); if (!b) return; const x = vImgs[+b.dataset.i]; $$('#vf_results button').forEach((y) => y.classList.toggle('on', y === b)); setImg(x.url, x.credit); $('#vf_file').value = ''; };
+  $('#vf_url').oninput = (e) => { const u = e.target.value.trim(); if (/^https:\/\//.test(u)) setImg(u, ''); };
+  $('#vf_file').onchange = (e) => { const file = e.target.files[0]; if (file) { prev.src = URL.createObjectURL(file); prev.hidden = false; $('#vf_imgUrl').value = ''; $('#vf_imgCredit').value = ''; $('#vf_credit').textContent = ''; } };
+  $$('.vf-tabs button', f).forEach((b) => (b.onclick = () => {
+    if (b.dataset.t === 'none') { setImg(''); $('#vf_file').value = ''; return; }
+    $$('.vf-tabs button', f).forEach((x) => x.classList.toggle('on', x === b)); $$('.vf-tab', f).forEach((p) => (p.hidden = p.dataset.p !== b.dataset.t));
+  }));
+  if (!val.imgUrl && !v.imgId) search(K().q[0]);
+  $('#vf_del')?.addEventListener('click', () => { if (confirm(tr('Supprimer définitivement ?'))) { if (v.imgId) blobDel(v.imgId); C.remove('visions', v.id); closeSheet(); } });
+  f.onsubmit = async (e) => {
+    e.preventDefault();
+    const E = f.elements, file = $('#vf_file').files[0];
+    const d = { area: E.area.value, emoji: E.emoji.value.trim(), title: E.title.value.trim(), affirmation: E.affirmation.value.trim(), feelings: $$('[name="feelings"]:checked', f).map((c) => c.value), wishes: E.wishes.value.trim(), why: E.why.value.trim(), step: E.step.value.trim(), due: E.due.value, imgUrl: $('#vf_imgUrl').value, imgCredit: $('#vf_imgCredit').value };
+    if (!d.title) return;
+    const noImg = $('#vf_noimg').value === '1';
+    const obj = C.upsert('visions', { ...v, ...d, ...(noImg || d.imgUrl ? { imgId: '' } : {}) });
+    if (noImg && v.imgId) blobDel(v.imgId);
+    if (file) { const id = 'img_' + obj.id; await blobSet(id, await resizeImage(file)); urlCache.delete(id); C.upsert('visions', { id: obj.id, imgId: id, imgUrl: '', imgCredit: '' }); }
+    if (E.mkTask.checked && d.step) { C.upsert('tasks', { title: d.step, due: ymd(), priority: 2, recur: 'none', remind: false, done: false, notes: LL('Vision : ', 'Vision: ') + d.title }); }
+    if (isNew) { C.addXP(10); C.commit(); }
+    closeSheet(); toast(isNew ? LL('Vision ajoutée à ton board ✨', 'Vision added to your board ✨') : LL('Vision enregistrée', 'Vision saved'));
+  };
 }
+function openVision(id) {
+  const v = C.byId('visions', id); if (!v) return;
+  const a = C.area(v.area), img = vImg(v), fs = vFeels(v), pr = C.visionProgress(v);
+  const goals = S().goals.filter((g) => g.visionId === v.id);
+  openSheet(`${vEmoji(v)} ${v.title}`, `<div class="vsheet" data-notr style="--c:${a.color}">
+    <div class="vs-hero">${img || `<span>${esc(vEmoji(v))}</span>`}</div>
+    ${v.imgCredit ? `<p class="muted tiny">📷 ${esc(v.imgCredit)}</p>` : ''}
+    <div class="meta"><span>${a.label}</span>${v.due ? `<span>${LL('Cible', 'Target')} ${fShort(v.due)} · ${countdown(v.due)}</span>` : ''}${pr != null ? `<span>${pr} %</span>` : ''}</div>
+    ${v.affirmation ? `<blockquote class="vs-aff">« ${esc(v.affirmation)} »</blockquote>` : ''}
+    ${fs.length ? `<div class="vfeel lg">${fs.map((f) => `<span>${f.e} ${VK.feelingLabel(f)}</span>`).join('')}</div>` : ''}
+    ${v.wishes ? `<h4>${LL('Mes envies & souhaits', 'My desires & wishes')}</h4><p>${esc(v.wishes).replace(/\n/g, '<br>')}</p>` : ''}
+    ${v.why ? `<h4>${LL('Pourquoi', 'Why')}</h4><p>${esc(v.why).replace(/\n/g, '<br>')}</p>` : ''}
+    ${v.step ? `<h4>${LL('Prochain petit pas', 'Next small step')}</h4><p class="vstep">${icon('right', 14)} ${esc(v.step)}</p>` : ''}
+    ${goals.length ? `<h4>${LL('Objectifs liés', 'Linked goals')}</h4><div class="list">${goals.map(goalItem).join('')}</div>` : ''}
+    <div class="btns vs-act">
+      <button class="btn primary" data-act="visualize" data-id="${v.id}">${icon('sparkles', 18)} ${LL('Visualiser', 'Visualize')}</button>
+      ${v.step ? `<button class="btn ghost" data-act="visionStepTask" data-id="${v.id}">${icon('check', 18)} ${LL('Ajouter le pas aux tâches', 'Add step to tasks')}</button>` : ''}
+      <button class="btn ghost" data-act="newGoal" data-vision="${v.id}">${icon('target', 18)} ${LL('Lier un objectif', 'Link a goal')}</button>
+      <button class="btn ghost" data-act="wallpaper" data-id="${v.id}">${icon('download', 18)} ${LL('Fond d’écran', 'Wallpaper')}</button>
+      <button class="btn ghost" data-act="editVision" data-id="${v.id}">${icon('edit', 18)} ${LL('Modifier', 'Edit')}</button>
+    </div></div>`, { wide: true });
+}
+
+/** Mode visualisation plein écran : diaporama, lecture à voix haute, rituel quotidien. */
+let viewer = null;
+function visualize(startId) {
+  const list = route().name === 'vision' && ui.vArea !== 'all' ? S().visions.filter((v) => v.area === ui.vArea) : S().visions;
+  const all = list.some((v) => v.id === startId) || (!startId && list.length) ? list : S().visions;
+  if (!all.length) return visionForm();
+  closeSheet();
+  let i = Math.max(0, all.findIndex((v) => v.id === startId)), timer = null, playing = !startId, speaking = false;
+  const el = document.createElement('div'); el.className = 'viewer'; el.setAttribute('data-notr', ''); document.body.appendChild(el);
+  const say = (v) => { try { speechSynthesis.cancel(); if (!speaking) return; const u = new SpeechSynthesisUtterance([v.title, v.affirmation].filter(Boolean).join('. ')); u.lang = locale(); u.rate = 0.95; speechSynthesis.speak(u); } catch {} };
+  const show = () => {
+    const v = all[i], a = C.area(v.area), fs = vFeels(v), last = i === all.length - 1;
+    el.style.setProperty('--c', a.color);
+    el.innerHTML = `<div class="vw-bg">${vImg(v)}</div><div class="vw-top"><div class="vw-dots">${all.map((_, k) => `<i class="${k < i ? 'done' : k === i ? 'on' : ''}"></i>`).join('')}</div><button class="icon-btn" data-vw="close" aria-label="${LL('Fermer', 'Close')}">${icon('x')}</button></div>
+      <div class="vw-body"><span class="vw-emo">${esc(vEmoji(v))}</span><small>${a.label}${v.due ? ' · ' + countdown(v.due) : ''}</small><h2>${esc(v.title)}</h2>${v.affirmation ? `<p class="vw-aff">« ${esc(v.affirmation)} »</p>` : ''}${fs.length ? `<div class="vfeel lg">${fs.map((f) => `<span>${f.e} ${VK.feelingLabel(f)}</span>`).join('')}</div>` : ''}${v.wishes ? `<p class="vw-w">${esc(v.wishes)}</p>` : ''}${v.step ? `<p class="vw-step">${icon('right', 16)} ${esc(v.step)}</p>` : ''}
+      ${true ? `<button class="btn ${last ? 'primary' : 'ghost'} vw-done" data-vw="done">${(S().visualized || {})[ymd()] ? '✅ ' + LL('Rituel accompli aujourd’hui', 'Ritual done today') : '🙏 ' + LL('J’ai visualisé — je m’engage', 'I visualized — I commit')}</button>` : ''}</div>
+      ${v.imgCredit ? `<small class="vw-credit">📷 ${esc(v.imgCredit)}</small>` : ''}
+      <div class="vw-ctl"><button class="icon-btn" data-vw="prev" aria-label="${LL('Précédente', 'Previous')}">${icon('left')}</button><button class="icon-btn" data-vw="speak" aria-label="${LL('Lire à voix haute', 'Read aloud')}">${speaking ? '🔊' : '🔈'}</button><button class="icon-btn" data-vw="play" aria-label="Play">${playing ? '⏸' : '▶'}</button><button class="icon-btn" data-vw="next" aria-label="${LL('Suivante', 'Next')}">${icon('right')}</button></div>`;
+    hydrate(el); say(v);
+    clearTimeout(timer); if (playing && !last) timer = setTimeout(() => go(1), 9000);
+  };
+  const go = (n) => { const j = i + n; if (j < 0 || j >= all.length) return; i = j; show(); };
+  const close = () => { clearTimeout(timer); try { speechSynthesis.cancel(); } catch {} el.remove(); document.removeEventListener('keydown', key); viewer = null; };
+  const key = (e) => { if (e.key === 'Escape') close(); if (e.key === 'ArrowRight') go(1); if (e.key === 'ArrowLeft') go(-1); };
+  el.onclick = (e) => {
+    const b = e.target.closest('[data-vw]'); if (!b) return;
+    const k = b.dataset.vw;
+    if (k === 'close') close(); else if (k === 'next') go(1); else if (k === 'prev') go(-1);
+    else if (k === 'play') { playing = !playing; show(); } else if (k === 'speak') { speaking = !speaking; show(); }
+    else if (k === 'done') { markVisualized(); close(); }
+  };
+  let x0 = null;
+  el.addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX; }, { passive: true });
+  el.addEventListener('touchend', (e) => { if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0; if (Math.abs(dx) > 50) go(dx < 0 ? 1 : -1); x0 = null; });
+  document.addEventListener('keydown', key);
+  viewer = { close }; show();
+}
+function markVisualized() {
+  const s = S(), t = ymd(); s.visualized ||= {};
+  if (s.visualized[t]) return toast(LL('Déjà fait aujourd’hui — bravo 🙌', 'Already done today — well done 🙌'));
+  s.visualized[t] = true; C.addXP(5); C.commit();
+  toast(LL(`Rituel accompli · ${visualStreak()} jour(s) de suite 🔥 +5 XP`, `Ritual done · ${visualStreak()} day(s) in a row 🔥 +5 XP`));
+}
+
+/** Fond d'écran téléphone (1080×2340) : une vision, ou le board complet. */
+function loadImg(src) {
+  return new Promise((res) => { if (!src) return res(null); const im = new Image(); im.crossOrigin = 'anonymous'; im.referrerPolicy = 'no-referrer'; im.onload = () => res(im); im.onerror = () => res(null); im.src = src; });
+}
+async function visionImg(v) { return loadImg(v.imgId ? await blobURL(v.imgId) : v.imgUrl); }
+function cover(ctx, im, x, y, w, h) { const k = Math.max(w / im.width, h / im.height), iw = im.width * k, ih = im.height * k; ctx.drawImage(im, x + (w - iw) / 2, y + (h - ih) / 2, iw, ih); }
+function wrap(ctx, text, x, y, maxW, lh, maxLines = 6) {
+  const words = String(text).split(/\s+/).filter(Boolean), lines = [];
+  let line = '';
+  for (const w of words) { const t = line ? line + ' ' + w : w; if (ctx.measureText(t).width > maxW && line) { lines.push(line); line = w; } else line = t; }
+  if (line) lines.push(line);
+  if (lines.length > maxLines) { lines.length = maxLines; let l = lines[maxLines - 1]; while (l && ctx.measureText(l + '…').width > maxW) l = l.slice(0, -1); lines[maxLines - 1] = l.trimEnd() + '…'; }
+  for (const l of lines) { ctx.fillText(l, x, y); y += lh; }
+  return y;
+}
+async function wallpaper(id) {
+  toast(LL('Création du fond d’écran…', 'Creating wallpaper…'));
+  const W = 1080, H = 2340, c = document.createElement('canvas'); c.width = W; c.height = H;
+  const ctx = c.getContext('2d'), F = (w, s) => `${w} ${s}px -apple-system, "Segoe UI", Roboto, Arial, sans-serif`;
+  const grad = (col) => { const g = ctx.createLinearGradient(0, 0, W, H); g.addColorStop(0, col); g.addColorStop(1, '#0D0F12'); return g; };
+  const one = id ? C.byId('visions', id) : null;
+  if (one) {
+    const im = await visionImg(one), a = C.area(one.area);
+    ctx.fillStyle = grad(a.color); ctx.fillRect(0, 0, W, H);
+    if (im) cover(ctx, im, 0, 0, W, H);
+    const g = ctx.createLinearGradient(0, H * 0.3, 0, H); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.85)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#fff'; ctx.textAlign = 'center';
+    let y = H * 0.56;
+    ctx.font = F(400, 120); ctx.fillText(vEmoji(one), W / 2, y); y += 110;
+    ctx.font = F(700, 34); ctx.globalAlpha = 0.8; ctx.fillText(a.label.toUpperCase(), W / 2, y); ctx.globalAlpha = 1; y += 90;
+    ctx.font = F(800, 76); y = wrap(ctx, one.title, W / 2, y, W - 160, 88, 3) + 30;
+    if (one.affirmation) { ctx.font = `italic ${F(500, 50)}`; y = wrap(ctx, `« ${one.affirmation} »`, W / 2, y, W - 180, 66, 5) + 20; }
+    const fs = vFeels(one); if (fs.length) { ctx.font = F(600, 40); ctx.fillText(fs.map((f) => `${f.e} ${VK.feelingLabel(f)}`).join('   '), W / 2, y + 20); y += 90; }
+    if (one.step) { ctx.font = F(600, 38); ctx.globalAlpha = 0.9; wrap(ctx, `→ ${one.step}`, W / 2, y, W - 200, 50, 2); ctx.globalAlpha = 1; }
+  } else {
+    const vs = S().visions.slice(0, 6), year = new Date().getFullYear();
+    ctx.fillStyle = '#0D0F12'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#fff'; ctx.textAlign = 'center';
+    ctx.font = F(800, 72); ctx.fillText(LL(`Ma vision ${year}`, `My vision ${year}`), W / 2, 330);
+    if (S().profile.word) { ctx.font = F(600, 42); ctx.fillStyle = '#D9AE5A'; ctx.fillText(`✦ ${S().profile.word} ✦`, W / 2, 400); ctx.fillStyle = '#fff'; }
+    const top = 470, gap = 24, cw = (W - 3 * gap) / 2, ch = (H - top - 200 - 2 * gap) / 3;
+    for (let k = 0; k < vs.length; k++) {
+      const v = vs[k], x = gap + (k % 2) * (cw + gap), y = top + Math.floor(k / 2) * (ch + gap), a = C.area(v.area), im = await visionImg(v);
+      ctx.save(); ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, cw, ch, 36) : ctx.rect(x, y, cw, ch); ctx.clip();
+      ctx.fillStyle = a.color; ctx.fillRect(x, y, cw, ch); if (im) cover(ctx, im, x, y, cw, ch);
+      const g = ctx.createLinearGradient(0, y + ch * 0.35, 0, y + ch); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.8)'); ctx.fillStyle = g; ctx.fillRect(x, y, cw, ch);
+      ctx.fillStyle = '#fff'; ctx.textAlign = 'left'; ctx.font = F(400, 64); ctx.fillText(vEmoji(v), x + 30, y + 90);
+      ctx.font = F(800, 40); wrap(ctx, v.title, x + 30, y + ch - 120, cw - 60, 46, 2);
+      ctx.restore();
+    }
+    ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.font = F(500, 34);
+    const vd = VK.visionOfDay(S().visions, ymd()); if (vd?.affirmation) wrap(ctx, `« ${vd.affirmation} »`, W / 2, H - 140, W - 160, 44, 2);
+  }
+  const blob = await new Promise((r) => { try { c.toBlob(r, 'image/jpeg', 0.9); } catch { r(null); } });
+  if (!blob) return toast(LL('Impossible de créer l’image.', 'Could not create the image.'));
+  const file = new File([blob], `horizon-vision-${ymd()}.jpg`, { type: 'image/jpeg' });
+  if (navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file], title: 'Horizon' }); return; } catch { /* annulé → téléchargement */ } }
+  download(file.name, blob, 'image/jpeg');
+  toast(LL('Image enregistrée : définis-la comme fond d’écran.', 'Image saved: set it as your wallpaper.'));
+}
+
 function goalForm(g = {}) {
   const now = ui.goalRef;
   openForm({
@@ -657,7 +894,7 @@ function captureSheet() {
   openSheet('Capturer', `${quickAdd('qa3')}<p class="hint">Tape ou dicte : « Réunion investisseurs vendredi 15h !! »</p><div class="capture-grid">${kinds.map(([k, l, i]) => `<button class="cap" data-act="capKind" data-k="${k}">${icon(i, 22)}<span>${l}</span></button>`).join('')}</div><button class="btn ghost block" data-act="voiceNote">${icon('mic', 18)} Note vocale</button>`, { focus: true });
 }
 function moreSheet() {
-  openSheet('Menu', `<div class="capture-grid">${NAV.filter(([k]) => !['today', 'tasks', 'vision'].includes(k)).map(([k, l, i]) => `<a class="cap" href="#/${k}" data-act="closeSheet">${icon(i, 22)}<span>${l}</span></a>`).join('')}</div><div class="lvl card" style="margin-top:12px">${(() => { const L = C.levelInfo(); return `<div class="lvl-top"><span>Niveau ${L.level} · ${L.title}</span><b>${nf(L.xp)} XP</b></div>${bar(L.progress, 'gold')}`; })()}</div>`);
+  openSheet('Menu', `${visionToday(true)}<div class="capture-grid">${NAV.filter(([k]) => !['today', 'tasks', 'vision'].includes(k)).map(([k, l, i]) => `<a class="cap" href="#/${k}" data-act="closeSheet">${icon(i, 22)}<span>${l}</span></a>`).join('')}</div><div class="lvl card" style="margin-top:12px">${(() => { const L = C.levelInfo(); return `<div class="lvl-top"><span>Niveau ${L.level} · ${L.title}</span><b>${nf(L.xp)} XP</b></div>${bar(L.progress, 'gold')}`; })()}</div>`);
 }
 
 /* ================= Voix ================= */
@@ -741,7 +978,12 @@ const A = {
   editEvent: (d) => eventForm(C.byId('events', d.id)),
   newEvent: (d) => eventForm({ date: d.date || ymd() }),
   newVision: () => visionForm(),
-  editVision: (d) => visionForm(C.byId('visions', d.id)),
+  editVision: (d) => { closeSheet(); setTimeout(() => visionForm(C.byId('visions', d.id)), 240); },
+  openVision: (d) => openVision(d.id),
+  visionStart: (d) => { const k = VK.kit(d.area); visionForm({}, { area: d.area, idea: { title: VK.tx(k.ideas[0].t), affirmation: VK.tx(k.ideas[0].a), wishes: VK.tx(k.ideas[0].w), step: VK.tx(k.ideas[0].s), feelings: k.ideas[0].f } }); },
+  visualize: (d) => visualize(d.id),
+  wallpaper: (d) => wallpaper(d.id),
+  visionStepTask: (d) => { const v = C.byId('visions', d.id); if (!v?.step) return; C.upsert('tasks', { title: v.step, due: ymd(), priority: 2, recur: 'none', remind: false, done: false, notes: LL('Vision : ', 'Vision: ') + v.title }); closeSheet(); toast(LL('Petit pas ajouté à tes tâches du jour 💪', 'Small step added to today’s tasks 💪')); },
   newGoal: (d) => { closeSheet(); setTimeout(() => goalForm(d.vision ? { visionId: d.vision, horizon: 'year' } : {}), d.vision ? 240 : 0); },
   editGoal: (d) => goalForm(C.byId('goals', d.id)),
   goalNav: (d) => { const n = +d.d, r = ui.goalRef; ui.goalRef = ui.goalH === 'year' ? new Date(r.getFullYear() + n, 0, 1) : ui.goalH === 'month' ? addMonths(r, n) : addDays(r, 7 * n); render(); },

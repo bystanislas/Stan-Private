@@ -1,7 +1,7 @@
 // Minuteur (appelé chaque minute par pg_cron) : rappels, brief du matin, résumé du soir.
 // Envoie des notifications Web Push (app fermée) et, si configuré, le résumé sur WhatsApp.
 import webpush from "npm:web-push@3.6.7";
-import { admin, config, localNow, dailySummary, once, waSend, langOf, tl, type State } from "./shared.ts";
+import { admin, config, localNow, dailySummary, once, waSend, langOf, tl, visionOfDay, type State } from "./shared.ts";
 
 Deno.serve(async (req) => {
   if (req.headers.get("x-cron-secret") !== (await config("cron_secret"))) return new Response("forbidden", { status: 403 });
@@ -36,6 +36,8 @@ Deno.serve(async (req) => {
       const n = (s.tasks || []).filter((t: State) => !t.done && t.due && t.due <= today).length;
       const ev = (s.events || []).filter((e: State) => e.date === today).length;
       out.push({ k: `m:${today}`, title: T("Ton plan du jour", "Your plan for today"), body: T(`${n} tâche(s), ${ev} rendez-vous. Concentre-toi sur l’essentiel.`, `${n} task(s), ${ev} appointment(s). Focus on what matters.`), url: "./#/today" });
+      const v = visionOfDay(s, today);
+      if (v) out.push({ k: `v:${today}`, title: `${v.emoji || "✨"} ${T("Vision du jour", "Vision of the day")} · ${v.title}`, body: (v.affirmation ? `« ${v.affirmation} »` : T("Prends 2 minutes pour la visualiser.", "Take 2 minutes to visualize it.")) + (v.step ? `\n→ ${v.step}` : ""), url: "./#/vision" });
     }
     let summary = "";
     if (now.h === +(P.summaryHour ?? 21)) {
