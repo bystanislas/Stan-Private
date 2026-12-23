@@ -444,7 +444,7 @@ function syncCard() {
     <div class="field"><label class="fl">Clé secrète de ton espace</label><div class="keybox"><code>${esc(Sync.key())}</code><button class="icon-btn" data-act="syncCopy" aria-label="Copier">${icon('copy', 16)}</button></div><small class="muted">Garde-la privée : elle donne accès à toutes tes données. Sur ton autre appareil : Réglages → « J’ai déjà une clé », ou ouvre le lien d’appairage.</small></div>
     <div class="btns"><button class="btn ghost" data-act="syncLink">${icon('copy', 18)} Copier le lien d’appairage</button><a class="btn ghost" target="_blank" rel="noopener" href="${C.waLink(LL('Lien d’appairage Horizon (privé) : ', 'Horizon pairing link (private): ') + Sync.pairLink())}">${icon('wa', 18)} M’envoyer le lien</a><button class="btn ghost danger" data-act="syncOff">Désactiver ici</button></div>
     <h3 class="gh" style="margin-top:14px">Bot WhatsApp</h3>
-    <div class="btns"><button class="btn primary sm" data-act="waLinkCode">${icon('wa', 16)} ${LL('Relier mon WhatsApp', 'Link my WhatsApp')}</button></div>
+    <div class="btns"><button class="btn primary sm" data-act="waLinkCode">${icon('wa', 16)} ${LL('Relier mon WhatsApp', 'Link my WhatsApp')}</button>${ui.autoSt?.whatsappLinked ? `<button class="btn ghost sm danger" data-act="waUnlink">${LL('Délier', 'Unlink')}</button>` : ''}</div>
     <p class="muted small" data-notr>${LL(`Numéro associé : <b>${esc(ui.autoSt?.whatsappPhone ? '+' + ui.autoSt.whatsappPhone : 'aucun')}</b>. Écris au numéro du bot : <code>ajoute Appeler Awa demain 10h</code>, <code>tâches</code>, <code>fait 2</code>, <code>idée …</code>, <code>résumé</code> — ou pose simplement ta question : <b>Jarvis</b> répond et agit.`, `Linked number: <b>${esc(ui.autoSt?.whatsappPhone ? '+' + ui.autoSt.whatsappPhone : 'none')}</b>. Message the bot number: <code>add Call Awa tomorrow 10am</code>, <code>tasks</code>, <code>done 2</code>, <code>idea …</code>, <code>summary</code> — or just ask your question: <b>Jarvis</b> answers and acts.`)}</p></section>`;
 }
 /** Tableau de bord des automatisations : ce qui tourne, ce qui manque, comment l'activer. */
@@ -1068,6 +1068,10 @@ const A = {
   tplApply: (d) => { if (applyTemplate(d.id)) { S().onboarded = true; C.addXP(10); C.commit(); closeSheet(); location.hash = '#/today'; toast('Modèle appliqué'); } },
   onbLang: (d) => { applyLang(d.v); C.commit(); onboarding(); },
   autoRefresh: () => { ui.autoSt = null; render(); },
+  waUnlink: async () => {
+    if (!confirm(LL('Délier ton WhatsApp ? Le bot ne pourra plus accéder à ton espace.', 'Unlink your WhatsApp? The bot will no longer access your space.'))) return;
+    try { await Sync.waUnlink(); S().profile.whatsapp = ''; C.commit(); ui.autoSt = null; toast(LL('WhatsApp délié', 'WhatsApp unlinked')); render(); } catch (e) { toast(LL('Échec : ', 'Failed: ') + e.message); }
+  },
   waLinkCode: async () => {
     try {
       const [code, st] = await Promise.all([Sync.waCode(), ui.autoSt?.botNumber !== undefined ? ui.autoSt : Sync.automationStatus().catch(() => ({}))]);

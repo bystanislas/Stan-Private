@@ -175,6 +175,9 @@ export async function linkWhatsApp(phone) { if (cfg?.key) await rpc('horizon_wa_
 /** Code à 6 chiffres (15 min) à envoyer depuis son WhatsApp au bot : prouve la possession du numéro. */
 export async function waCode() { if (!cfg?.key) throw new Error('Active d’abord la synchronisation'); return String(await rpc('horizon_wa_code', { p_key: cfg.key })).replace(/\D/g, ''); }
 
+/** Délie WhatsApp et efface la clé conservée côté serveur. */
+export async function waUnlink() { if (cfg?.key) await rpc('horizon_wa_unlink', { p_key: cfg.key }); }
+
 /** Échange un lien de connexion WhatsApp (usage unique) contre la clé de l'espace. */
 export async function redeemLogin(token) { const k = await rpc('horizon_login_redeem', { p_token: token }); return typeof k === 'string' ? k : (k?.horizon_login_redeem || ''); }
 
