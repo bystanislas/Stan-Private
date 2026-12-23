@@ -1229,8 +1229,17 @@ async function init() {
   window.addEventListener('hashchange', () => { closeSheet(); render(); });
   render(); sideLevel();
   await Sync.init({ onStatus: () => { const el = $('#syncState'); if (el) el.textContent = syncLabel(); }, onFiles: () => { urlCache.clear(); render(); } }).catch(() => {});
+  const login = route().params.login;
+  let joined = false;
+  if (login) {
+    history.replaceState(null, '', '#/settings');
+    const k = await Sync.redeemLogin(login).catch(() => '');
+    if (!k) toast(LL('Lien de connexion expiré ou déjà utilisé. Envoie « connexion » au bot pour en recevoir un nouveau.', 'Login link expired or already used. Send “login” to the bot for a new one.'));
+    else { joined = true; if (k !== Sync.key()) { if (!Sync.key() || confirm(tr('Connecter cet appareil à ton espace Horizon synchronisé ?'))) await joinSpace(k); } else toast(LL('Cet appareil est déjà connecté à ton espace.', 'This device is already connected to your space.')); }
+  }
   const pair = route().params.sync;
-  if (pair && pair !== Sync.key()) { history.replaceState(null, '', '#/settings'); if (confirm(tr('Connecter cet appareil à ton espace Horizon synchronisé ?'))) await joinSpace(pair); else if (!S().onboarded) onboarding(); }
+  if (joined) { /* déjà connecté via WhatsApp */ }
+  else if (pair && pair !== Sync.key()) { history.replaceState(null, '', '#/settings'); if (confirm(tr('Connecter cet appareil à ton espace Horizon synchronisé ?'))) await joinSpace(pair); else if (!S().onboarded) onboarding(); }
   else if (!S().onboarded) onboarding();
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
   const tick = () => C.runAutomations({ toast });

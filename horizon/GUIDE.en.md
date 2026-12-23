@@ -265,7 +265,7 @@ Supabase → **apex-agences** project → **Edge Functions → Secrets** → *Ad
 
 **Step 5 — Link your number to Horizon**
 1. In Horizon: **Settings → Sync** turned on.
-2. **Settings → Profile → WhatsApp number** in international format (e.g. `+225 07 00 00 00 00`) → **Save**.
+2. **Settings → Sync → “Link my WhatsApp”**: a 6-digit code appears (15 min). Send it to the bot **from your own WhatsApp**. Typing a number in Profile is not enough: the code proves it is yours.
 
 **Step 6 — Test**
 From your WhatsApp, send `help` to the test number → the command list arrives. Then `add Test Horizon tomorrow 9am` → the task appears in the app in ~2 s. Then ask Jarvis a question.
@@ -320,7 +320,7 @@ Limits: 100 messages and 10 analyses per day. Requires sync.
 
 ### Sync phone and computer (real time)
 1. On your first device: **Settings → Sync → Turn on for this device**. A **secret key** is created (e.g. `ABCDE-FGHIJ-…`).
-2. **Send me the link** (WhatsApp to yourself) or **Copy the pairing link**.
+2. **Send me the link** (WhatsApp to yourself) or **Copy the pairing link**. If your WhatsApp is linked, just send `login` to the bot: it replies with a single-use link (10 min) that opens your space, even if you lost your phone.
 3. Open that link on your other device and accept: you're connected. Alternative: Settings → **I already have a key** and paste it.
 
 Any change shows up on your other devices in **2 to 3 seconds**. Offline, you keep working: everything syncs when the network is back, and changes made in parallel on two devices are **merged** (nothing is overwritten). Vision board photos and audio memos sync too.
@@ -339,7 +339,7 @@ Any change shows up on your other devices in **2 to 3 seconds**. Offline, you ke
 
 **Does my data go from phone to computer?** Yes, in real time, as soon as sync is on (section 13).
 
-**The WhatsApp bot doesn't answer.** Check that the number in Settings exactly matches the number writing (country code included) and that sync is on, then save Settings again. **Settings → Automation status** tells you what's missing.
+**The WhatsApp bot doesn't answer.** Check that sync is on, then redo **Settings → Sync → “Link my WhatsApp”** and send the code from that number. **Settings → Automation status** tells you what's missing.
 
 **Jarvis says “not connected yet”.** The `ANANSE_TOKEN` secret isn't saved in Supabase yet (see README, Backend section).
 

@@ -1,6 +1,6 @@
 // Bot WhatsApp (WhatsApp Business Cloud API) : pilote Horizon par message, en français ou en anglais (profile.lang).
 // GET = vérification du webhook Meta ; POST = messages entrants.
-import { admin, env, localNow, parseQuick, dailySummary, mutate, waSend, uid, langOf, tl, shortDate, type State } from "./shared.ts";
+import { admin, config, env, localNow, parseQuick, dailySummary, mutate, waSend, uid, langOf, tl, shortDate, type State } from "./shared.ts";
 import { ask, engine, jarvisQuota, quotaMsg } from "./jarvis.ts";
 
 const HELP = {
@@ -12,6 +12,7 @@ const HELP = {
 • résumé  → le bilan du jour
 • grâce <texte>  → « Seigneur, je te rends grâce pour… » (Merveilles de Dieu)
 • jarvis <question>  → ton assistant IA (ou écris simplement ta question)
+• connexion  → lien pour ouvrir ton espace sur un autre appareil
 • english  → passer en anglais
 • aide`,
   en: `*Horizon — commands*
@@ -22,6 +23,7 @@ const HELP = {
 • summary  → today's recap
 • thanks <text>  → “Lord, I thank you for…” (God’s wonders)
 • jarvis <question>  → your AI assistant (or just type your question)
+• login  → link to open your space on another device
 • français  → switch to French
 • help`,
 };
@@ -50,14 +52,14 @@ const todayList = (s: State, today: string) =>
 async function tryLinkCode(from: string, text: string) {
   const m = /^(?:lier|relier|link|code)?\s*(\d{6})$/i.exec(text.trim());
   if (!m) return false;
-  const { data: c } = await admin.from("horizon_wa_codes").select("space_id,expires_at").eq("code", m[1]).maybeSingle();
+  const { data: c } = await admin.from("horizon_wa_codes").select("space_id,expires_at,skey").eq("code", m[1]).maybeSingle();
   if (!c || new Date(c.expires_at) < new Date()) {
     await waSend(from, "Code invalide ou expiré. Génère un nouveau code dans l’app (Réglages → Bot WhatsApp).\nInvalid or expired code. Generate a new one in the app (Settings → WhatsApp bot).");
     return true;
   }
   await admin.from("horizon_wa_codes").delete().eq("code", m[1]);
   await admin.from("horizon_wa_links").delete().eq("space_id", c.space_id);
-  await admin.from("horizon_wa_links").upsert({ phone: from, space_id: c.space_id }, { onConflict: "phone" });
+  await admin.from("horizon_wa_links").upsert({ phone: from, space_id: c.space_id, skey: c.skey }, { onConflict: "phone" });
   const s = await mutate(c.space_id, (st) => { (st.profile ||= {}).whatsapp = "+" + from; });
   const lang = langOf(s);
   await waSend(from, tl(lang, "✅ WhatsApp relié à ton espace Horizon.\n\n", "✅ WhatsApp linked to your Horizon space.\n\n") + HELP[lang]);
@@ -66,7 +68,7 @@ async function tryLinkCode(from: string, text: string) {
 
 async function handle(from: string, text: string) {
   if (await tryLinkCode(from, text)) return;
-  const { data: link } = await admin.from("horizon_wa_links").select("space_id").eq("phone", from).maybeSingle();
+  const { data: link } = await admin.from("horizon_wa_links").select("space_id,skey").eq("phone", from).maybeSingle();
   if (!link) {
     return waSend(from, "Ce numéro n’est pas encore relié à Horizon.\nDans l’app : Réglages → Bot WhatsApp → « Relier mon WhatsApp », puis envoie ici le code à 6 chiffres affiché.\n\n" +
       "This number isn’t linked to Horizon yet.\nIn the app: Settings → WhatsApp bot → “Link my WhatsApp”, then send the 6-digit code here.");
@@ -89,6 +91,16 @@ async function handle(from: string, text: string) {
   }
 
   if (["aide", "help", "menu", "?"].includes(cmd)) return waSend(from, HELP[lang]);
+
+  // Connexion par WhatsApp : lien à usage unique (10 min) pour ouvrir son espace sur un autre appareil.
+  if (["connexion", "connecter", "login", "connect", "lien", "link"].includes(cmd) && !arg) {
+    if (!link.skey) return waSend(from, T("Pour activer la connexion par WhatsApp, relie ton WhatsApp une fois de plus : app → Réglages → « Relier mon WhatsApp », puis envoie le code ici.", "To turn on WhatsApp login, link your WhatsApp once more: app → Settings → “Link my WhatsApp”, then send the code here."));
+    const b = crypto.getRandomValues(new Uint8Array(24));
+    const token = [...b].map((x) => "abcdefghijkmnpqrstuvwxyz23456789"[x % 32]).join("");
+    await admin.from("horizon_login_tokens").insert({ token, skey: link.skey });
+    const url = `${(await config("app_url")) || "https://horizon-vision-board.vercel.app/"}#/settings?login=${token}`;
+    return waSend(from, T(`🔐 Ton lien de connexion Horizon (valable 10 min, une seule fois) :\n${url}\n\nNe le transfère à personne : il ouvre ton espace.`, `🔐 Your Horizon login link (valid 10 min, single use):\n${url}\n\nDon’t forward it: it opens your space.`));
+  }
 
   if (["ajoute", "ajouter", "tâche", "tache", "+", "add", "task", "todo"].includes(cmd) && arg) {
     let created: State;

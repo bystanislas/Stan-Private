@@ -268,7 +268,7 @@ Supabase → projet **apex-agences** → **Edge Functions → Secrets** → *Add
 
 **Étape 5 — Lier ton numéro à Horizon**
 1. Dans Horizon : **Réglages → Synchronisation** active.
-2. **Réglages → Profil → Numéro WhatsApp** au format international (ex. `+225 07 00 00 00 00`) → **Enregistrer**.
+2. **Réglages → Synchronisation → « Relier mon WhatsApp »** : un code à 6 chiffres s'affiche (15 min). Envoie-le au bot **depuis ton propre WhatsApp**. Saisir un numéro dans le Profil ne suffit pas : le code prouve qu'il est à toi.
 
 **Étape 6 — Tester**
 Depuis ton WhatsApp, écris `aide` au numéro de test → la liste des commandes arrive. Puis `ajoute Tester Horizon demain 9h` → la tâche apparaît dans l'app en ~2 s. Puis pose une question à Jarvis.
@@ -323,7 +323,7 @@ Limites : 100 messages et 10 analyses par jour. Nécessite la synchronisation.
 
 ### Synchroniser téléphone et ordinateur (temps réel)
 1. Sur ton premier appareil : **Réglages → Synchronisation → Activer sur cet appareil**. Une **clé secrète** est créée (ex. `ABCDE-FGHIJ-…`).
-2. **M'envoyer le lien** (WhatsApp vers toi-même) ou **Copier le lien d'appairage**.
+2. **M'envoyer le lien** (WhatsApp vers toi-même) ou **Copier le lien d'appairage**. Si ton WhatsApp est relié, écris simplement `connexion` au bot : il renvoie un lien à usage unique (10 min) qui ouvre ton espace, même si tu as perdu ton téléphone.
 3. Ouvre ce lien sur ton autre appareil, accepte : c'est connecté. Alternative : Réglages → **J'ai déjà une clé** et colle-la.
 
 Toute modification apparaît sur les autres appareils en **2 à 3 secondes**. Hors ligne, tu continues à travailler : tout se synchronise au retour du réseau, et les modifications faites en parallèle sur deux appareils sont **fusionnées** (rien n'est écrasé). Photos du vision board et mémos audio sont synchronisés aussi.
@@ -342,7 +342,7 @@ Toute modification apparaît sur les autres appareils en **2 à 3 secondes**. Ho
 
 **Mes données passent-elles du téléphone à l'ordinateur ?** Oui, en temps réel, dès que la synchronisation est activée (section 13).
 
-**Le bot WhatsApp ne me répond pas.** Vérifie que ton numéro dans Réglages correspond exactement au numéro qui écrit (indicatif inclus) et que la synchronisation est active, puis ré-enregistre les Réglages.
+**Le bot WhatsApp ne me répond pas.** Vérifie que la synchronisation est active, puis refais **Réglages → Synchronisation → « Relier mon WhatsApp »** et envoie le code depuis le numéro concerné.
 
 **Jarvis répond « pas encore connecté ».** Le secret `ANANSE_TOKEN` n'est pas encore enregistré dans Supabase (voir README, section Backend).
 

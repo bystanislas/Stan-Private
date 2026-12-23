@@ -175,6 +175,9 @@ export async function linkWhatsApp(phone) { if (cfg?.key) await rpc('horizon_wa_
 /** Code à 6 chiffres (15 min) à envoyer depuis son WhatsApp au bot : prouve la possession du numéro. */
 export async function waCode() { if (!cfg?.key) throw new Error('Active d’abord la synchronisation'); return String(await rpc('horizon_wa_code', { p_key: cfg.key })).replace(/\D/g, ''); }
 
+/** Échange un lien de connexion WhatsApp (usage unique) contre la clé de l'espace. */
+export async function redeemLogin(token) { const k = await rpc('horizon_login_redeem', { p_token: token }); return typeof k === 'string' ? k : (k?.horizon_login_redeem || ''); }
+
 /** Conversation avec Jarvis (moteur ANANSE / APEX IA). L'échange est enregistré dans l'espace. */
 export async function jarvis(message, id) {
   if (!cfg?.key) throw new Error('Active la synchronisation (Réglages) pour parler à Jarvis');
